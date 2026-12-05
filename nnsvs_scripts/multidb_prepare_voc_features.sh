@@ -10,7 +10,7 @@ do
         else
             ext=""
         fi
-        xrun $PYTHON_EXE nnsvs.bin.prepare_voc_features $ext acoustic=$acoustic_features \
+        xrun $PYTHON_EXE -m nnsvs.bin.prepare_voc_features $ext acoustic=$acoustic_features \
             in_dir=$dump_norm_dir/$s/out_acoustic/ \
             out_dir=$dump_norm_dir/$s/in_vocoder \
             utt_list=data/$dbname/list/$s.list

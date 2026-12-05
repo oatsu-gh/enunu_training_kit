@@ -13,7 +13,8 @@ function xrun() {
 }
 
 # use embed python executional file
-PYTHON_EXE="./python-3.12.10-embed-amd64/python.exe"
+# NOTE: set ETK_PYTHON to use another Python (e.g. ETK_PYTHON=python bash run.sh)
+PYTHON_EXE="${ETK_PYTHON:-./python-3.12.10-embed-amd64/python.exe}"
 # PYTHON_EXE="python"
 CONFIG_PATH="config.yaml"
 CPU_COUNT=$(nproc)

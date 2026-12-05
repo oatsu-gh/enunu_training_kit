@@ -74,11 +74,11 @@ for s in ${datasets[@]}; do
         for typ in timelag duration acoustic postfilter;
         do
             if [ -e $dump_org_dir/${inout}_${typ}_scaler.joblib ]; then
-                xrun $PYTHON_EXE nnsvs.bin.preprocess_normalize in_dir=$dump_org_dir/$s/${inout}_${typ}/ \
+                xrun $PYTHON_EXE -m nnsvs.bin.preprocess_normalize in_dir=$dump_org_dir/$s/${inout}_${typ}/ \
                     scaler_path=$dump_org_dir/${inout}_${typ}_scaler.joblib \
                     out_dir=$dump_norm_dir/$s/${inout}_${typ}/
                 if [ -d $dump_org_dir/$s/${inout}_${typ}_aug ]; then
-                    xrun $PYTHON_EXE nnsvs.bin.preprocess_normalize in_dir=$dump_org_dir/$s/${inout}_${typ}_aug/ \
+                    xrun $PYTHON_EXE -m nnsvs.bin.preprocess_normalize in_dir=$dump_org_dir/$s/${inout}_${typ}_aug/ \
                         scaler_path=$dump_org_dir/${inout}_${typ}_scaler.joblib \
                         out_dir=$dump_norm_dir/$s/${inout}_${typ}_aug/
                 fi

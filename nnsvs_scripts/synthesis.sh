@@ -64,6 +64,6 @@ for s in ${testsets[@]}; do
         utt_list=./data/list/$s.list \
         in_dir=data/acoustic/$input/ \
         out_dir=$expdir/$dst_name/$s/$input \
-        synthesis.dtype=$dtype
+        ++synthesis.dtype=$dtype
     done
 done
