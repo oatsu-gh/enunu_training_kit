@@ -5,9 +5,11 @@ label_phone_align と label_phone_score から統計値を計算する。
 timelag と duration をざっくり計算する。
 全部、母音、子音、休符 くらいのざっくり加減で。
 """
+
 from glob import glob
 from itertools import chain
 from os.path import basename
+from pathlib import Path
 
 import utaupy
 from tqdm import tqdm
@@ -15,7 +17,7 @@ from tqdm import tqdm
 # VOWELS = ('a', 'i', 'u', 'e', 'o', 'A', 'I', 'U', 'E', 'O', 'N')
 
 
-def load_labels(label_dir) -> utaupy.label.Label:
+def load_labels(label_dir: str | Path) -> utaupy.label.Label:
     """
     フォルダを指定してラベルオブジェクトを一気に取得する。
     """
@@ -26,7 +28,9 @@ def load_labels(label_dir) -> utaupy.label.Label:
     return new_label
 
 
-def timelag_and_duration_difference(path_lab_align, path_lab_score):
+def timelag_and_duration_difference(
+    path_lab_align: str | Path, path_lab_score: str | Path
+) -> list[str]:
     """
     時刻差分を計算して返す
     """
@@ -35,14 +39,14 @@ def timelag_and_duration_difference(path_lab_align, path_lab_score):
 
     lines = []
     songname = basename(path_lab_align)
-    for ph_align, ph_score in zip(lab_align, lab_score):
+    for ph_align, ph_score in zip(lab_align, lab_score, strict=False):
         timelag_ms = (ph_align.start - ph_score.start) / 10000
         duration_difference_ms = (ph_align.duration - ph_score.duration) / 10000
         lines.append(f'{timelag_ms},{duration_difference_ms},{ph_align.symbol},{songname}')
     return lines
 
 
-def main():
+def main() -> None:
     """
     フォルダ指定とかする
     """
@@ -52,7 +56,9 @@ def main():
     lab_score_files = sorted(glob(f'{timelag_dir}/label_phone_score/*.lab'))
 
     lines = ['timelag,duration_difference,phoneme,filename']
-    for path_lab_align, path_lab_score in zip(tqdm(lab_align_files), lab_score_files):
+    for path_lab_align, path_lab_score in zip(
+        tqdm(lab_align_files), lab_score_files, strict=False
+    ):
         lines += timelag_and_duration_difference(path_lab_align, path_lab_score)
 
     with open('result.csv', 'w') as f:

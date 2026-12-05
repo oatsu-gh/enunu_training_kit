@@ -8,6 +8,7 @@ utaupyの仕様に沿ったフルラベルになってしまうことに注意�
 
 from copy import copy
 from glob import glob
+from pathlib import Path
 from sys import argv
 
 import utaupy
@@ -60,7 +61,7 @@ def merge_rests_full(song: Song) -> Song:
     return new_song
 
 
-def merge_rests_mono(label: Label):
+def merge_rests_mono(label: Label) -> Label:
     """
     モノラベルの休符を結合する。
     休符はすべてpauにする。
@@ -85,7 +86,7 @@ def merge_rests_mono(label: Label):
     return new_label
 
 
-def remove_breath_full(song: Song):
+def remove_breath_full(song: Song) -> None:
     """
     ブレス記号を削除して、前の音素(母音)を伸ばす。
     ノート内音素数とかが変わるので、時刻やノート内位置を再構築する必要がある。
@@ -119,7 +120,7 @@ def remove_breath_full(song: Song):
         song.autofill()
 
 
-def remove_breath_mono(label: Label):
+def remove_breath_mono(label: Label) -> None:
     """
     ブレス記号を削除して、前の音素(母音)を伸ばす。
     """
@@ -142,7 +143,7 @@ def _process_one_labfile(path_full: str) -> None:
     song.write(path_full, strict_sinsy_style=False, as_mono=False)
 
 
-def main(path_config_yaml):
+def main(path_config_yaml: str | Path) -> None:
     """
     musicxmlから生成されたラベルと、DBに同梱されていたラベルの、休符をすべて結合する。
     ついでにround版も作る。

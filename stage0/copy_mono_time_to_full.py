@@ -10,6 +10,7 @@ DBのモノラベルの時刻をフルラベルに書き写して、
 from glob import glob
 from os import makedirs
 from os.path import basename
+from pathlib import Path
 from sys import argv
 
 import utaupy as up
@@ -17,14 +18,16 @@ import yaml
 from tqdm import tqdm
 
 
-def copy_mono_align_time_to_full(path_mono_align_in, path_full_score_in, path_full_align_out):
+def copy_mono_align_time_to_full(
+    path_mono_align_in: str | Path, path_full_score_in: str | Path, path_full_align_out: str | Path
+) -> None:
     """
     モノラベルの発声時刻をフルラベルにコピーする。
     """
     mono_align_label = up.label.load(path_mono_align_in)
     full_label = up.label.load(path_full_score_in)
     # ラベル内の各行を比較する。
-    for ph_mono_align, ph_full in tuple(zip(mono_align_label, full_label))[:-1]:
+    for ph_mono_align, ph_full in tuple(zip(mono_align_label, full_label, strict=False))[:-1]:
         # 発声開始時刻を上書き
         ph_full.start = ph_mono_align.start
         # 発声終了時刻を上書き
@@ -40,7 +43,7 @@ def copy_mono_align_time_to_full(path_mono_align_in, path_full_score_in, path_fu
     full_label.write(path_full_align_out)
 
 
-def main(path_config_yaml):
+def main(path_config_yaml: str | Path) -> None:
     """
     モノラベルとフルラベルのファイルを取得して処理を実行する。
     """
@@ -61,7 +64,9 @@ def main(path_config_yaml):
         'Copying times of mono-LAB (mono_align_round) to '
         'full-LAB (full_score_round) and save into full_align_round'
     )
-    for path_mono_align, path_full_score in zip(tqdm(mono_align_files), full_score_files):
+    for path_mono_align, path_full_score in zip(
+        tqdm(mono_align_files), full_score_files, strict=False
+    ):
         path_full_align = f'{full_align_dir}/{basename(path_full_score)}'
         copy_mono_align_time_to_full(path_mono_align, path_full_score, path_full_align)
 

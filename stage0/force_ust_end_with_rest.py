@@ -7,6 +7,7 @@ USTファイルの最終ノートを休符にする。
 import logging
 from glob import glob
 from os.path import join
+from pathlib import Path
 from sys import argv
 
 import utaupy as up
@@ -14,7 +15,7 @@ import yaml
 from tqdm import tqdm
 
 
-def force_ust_files_end_with_rest(ust_dir):
+def force_ust_files_end_with_rest(ust_dir: str | Path) -> None:
     """
     フォルダを指定し、その中にあるUSTファイルが全て休符で終わるようにする。
     """
@@ -28,7 +29,7 @@ def force_ust_files_end_with_rest(ust_dir):
         ust.write(path_ust)
 
 
-def main(path_config_yaml):
+def main(path_config_yaml: str | Path) -> None:
     """
     フォルダとかを指定
     """

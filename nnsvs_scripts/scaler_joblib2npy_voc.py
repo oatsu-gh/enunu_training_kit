@@ -15,14 +15,12 @@ from nnsvs.util import get_world_stream_info
 from sklearn.preprocessing import StandardScaler
 
 
-def get_parser():
+def get_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description='joblib scaler to npy files')
     parser.add_argument('input_file', type=str, help='input file')
     parser.add_argument('out_dir', type=str, help='out directory')
     parser.add_argument('--sample_rate', type=int, default=48000, help='sampling rate')
-    parser.add_argument(
-        '--feature_type', type=str, default='world', help='world or melf0'
-    )
+    parser.add_argument('--feature_type', type=str, default='world', help='world or melf0')
     parser.add_argument('--mgc_order', type=int, default=59, help='mgc order')
     parser.add_argument('--num_windows', type=int, default=3, help='number of windows')
     parser.add_argument('--vibrato_mode', type=str, default='none', help='vibrato mode')
@@ -95,7 +93,7 @@ if __name__ == '__main__':
         # or
         # (mel, lf0, vuv)
         streams = [x.reshape(-1) for x in streams][:4]
-        lf0_params[name] = float(streams[1])
+        lf0_params[name] = float(streams[1].item())
         out_feats = np.concatenate(streams)
 
         print(f'[{name}] dim: {in_feats.shape} -> {out_feats.shape}')

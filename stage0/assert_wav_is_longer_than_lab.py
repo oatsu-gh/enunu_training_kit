@@ -8,8 +8,8 @@ import warnings
 from glob import glob
 from logging import warning
 from os.path import join
+from pathlib import Path
 from sys import argv
-from typing import Optional
 
 import utaupy
 import yaml
@@ -21,7 +21,7 @@ with warnings.catch_warnings():
     from pydub import AudioSegment
 
 
-def check_wav_and_lab_pair(paths: tuple[str, str]) -> Optional[str]:
+def check_wav_and_lab_pair(paths: tuple[str, str]) -> str | None:
     """
     WAVとLABのペアを受け取り、WAVが短ければ警告メッセージを返す。
     """
@@ -39,19 +39,19 @@ def check_wav_and_lab_pair(paths: tuple[str, str]) -> Optional[str]:
             return f'WAV is shorter than LAB or score. ({path_wav}) ({path_lab})'
 
     except Exception as e:
-        return f'Error comparing files: {path_wav}, {path_lab} - {str(e)}'
+        return f'Error comparing files: {path_wav}, {path_lab} - {e!s}'
 
     return None
 
 
-def compare_wav_and_lab_parallel(wav_dir_in, lab_dir_in):
+def compare_wav_and_lab_parallel(wav_dir_in: str | Path, lab_dir_in: str | Path) -> None:
     """
     concurrent.futures を使って並列に比較
     """
     wav_files = natsorted(glob(f'{wav_dir_in}/*.wav'))
     lab_files = natsorted(glob(f'{lab_dir_in}/*.lab'))
 
-    pairs = list(zip(wav_files, lab_files))
+    pairs = list(zip(wav_files, lab_files, strict=False))
     if not pairs:
         warning(f'No files found in {wav_dir_in} or {lab_dir_in}')
         return
@@ -64,7 +64,7 @@ def compare_wav_and_lab_parallel(wav_dir_in, lab_dir_in):
         warning(msg)
 
 
-def main(path_config_yaml):
+def main(path_config_yaml: str | Path) -> None:
     """
     configを読み取ってフォルダを指定し、全体の処理を実行する。
     """

@@ -11,6 +11,7 @@ import logging
 import sys
 from glob import glob
 from os.path import dirname, expanduser, join
+from pathlib import Path
 from pprint import pprint
 
 import utaupy as up
@@ -18,7 +19,7 @@ import yaml
 from tqdm import tqdm
 
 
-def check_lab_files(lab_dir, threshold=0):
+def check_lab_files(lab_dir: str | Path, threshold: int = 0) -> None:
     """
     発声時間が負でないか点検する。
     """
@@ -29,14 +30,12 @@ def check_lab_files(lab_dir, threshold=0):
         if not label.is_valid(threshold):
             invalid_lab_files.append(path_mono)
     if len(invalid_lab_files) != threshold:
-        print(
-            'LABファイルの発声時刻に不具合があります。以下のファイルを点検してください。'
-        )
+        print('LABファイルの発声時刻に不具合があります。以下のファイルを点検してください。')
         pprint(invalid_lab_files)
         raise Exception
 
 
-def repair_too_short_phoneme(lab_dir, threshold=5) -> None:
+def repair_too_short_phoneme(lab_dir: str | Path, threshold: int = 5) -> None:
     """
     LABファイルの中の発声時刻が短すぎる音素(5ms未満の時とか)を修正する。
     直前の音素の長さを削る。
@@ -52,9 +51,7 @@ def repair_too_short_phoneme(lab_dir, threshold=5) -> None:
             continue
         # 短い音素が連続しても不具合が起こらないように逆向きにループする
         if label[0].duration < threshold_100ns:  # pylint: disable=no-member
-            raise ValueError(
-                f'最初の音素が短いです。修正できません。: {label[0]} ({path_mono})'
-            )
+            raise ValueError(f'最初の音素が短いです。修正できません。: {label[0]} ({path_mono})')
         for i, phoneme in enumerate(reversed(label)):
             # 発声時間が閾値より短い場合
             if phoneme.duration < threshold_100ns:
@@ -70,7 +67,7 @@ def repair_too_short_phoneme(lab_dir, threshold=5) -> None:
             label.write(path_mono)
 
 
-def main(path_config_yaml):
+def main(path_config_yaml: str | Path) -> None:
     """
     config.yaml から歌唱DBのパスを取得して、
     そのDB中のLABファイルを点検する。

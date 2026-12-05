@@ -14,15 +14,21 @@ from functools import partial
 from glob import glob
 from os import makedirs
 from os.path import basename, join, splitext
+from pathlib import Path
 from sys import argv
 
 import yaml
-from natsort import natsorted  # pyright: ignore[reportMissingImports]
+from natsort import natsorted
 from tqdm.contrib.concurrent import process_map
 from utaupy.utils import ust2hts
 
 
-def _convert_one_ust_file(path_ust, path_full_dir_out, path_table, exclude_songs):
+def _convert_one_ust_file(
+    path_ust: str,
+    path_full_dir_out: str | Path,
+    path_table: str,
+    exclude_songs: list[str],
+) -> None:
     """1つのUSTファイルを処理（並列処理用）"""
     songname = splitext(basename(path_ust))[0]
     if songname in exclude_songs:
@@ -32,7 +38,12 @@ def _convert_one_ust_file(path_ust, path_full_dir_out, path_table, exclude_songs
         ust2hts(path_ust, path_full, path_table, strict_sinsy_style=False)
 
 
-def ust2full(path_ust_dir_in, path_full_dir_out, path_table, exclude_songs):
+def ust2full(
+    path_ust_dir_in: str | Path,
+    path_full_dir_out: str | Path,
+    path_table: str,
+    exclude_songs: list[str],
+) -> None:
     """
     複数のUSTファイルから、フルラベルファイルを一括生成する。
     """
@@ -49,7 +60,9 @@ def ust2full(path_ust_dir_in, path_full_dir_out, path_table, exclude_songs):
     process_map(func, ust_files, colour='blue')
 
 
-def compare_number_of_ustfiles_and_labfiles(ust_dir, mono_align_dir):
+def compare_number_of_ustfiles_and_labfiles(
+    ust_dir: str | Path, mono_align_dir: str | Path
+) -> None:
     """
     入力ファイルの数が一致するか点検する。
     """
@@ -63,7 +76,7 @@ def compare_number_of_ustfiles_and_labfiles(ust_dir, mono_align_dir):
     )
 
 
-def compare_name_of_ustfiles_and_labfiles(ust_dir, mono_align_dir):
+def compare_name_of_ustfiles_and_labfiles(ust_dir: str | Path, mono_align_dir: str | Path) -> None:
     """
     入力ファイルの名前が一致するか点検する。
     """
@@ -74,7 +87,7 @@ def compare_name_of_ustfiles_and_labfiles(ust_dir, mono_align_dir):
 
     # 名前が合うか点検
     songnames_dont_match = []
-    for path_ust, path_lab in zip(ust_files, mono_files):
+    for path_ust, path_lab in zip(ust_files, mono_files, strict=False):
         ust_songname = splitext(basename(path_ust))[0]
         mono_songname = splitext(basename(path_lab))[0]
         if ust_songname != mono_songname:
@@ -90,7 +103,7 @@ def compare_name_of_ustfiles_and_labfiles(ust_dir, mono_align_dir):
         )
 
 
-def main(path_config_yaml):
+def main(path_config_yaml: str | Path) -> None:
     """
     1. yamlを読み取って、以下の項目を取得する。
         - 歌唱DBのパス

@@ -9,13 +9,14 @@ import shutil
 from glob import glob
 from os import makedirs
 from os.path import expanduser, join
+from pathlib import Path
 from sys import argv
 
 import yaml
 from tqdm import tqdm
 
 
-def copy_target_files(db_root, out_dir, ext):
+def copy_target_files(db_root: str | Path, out_dir: str | Path, ext: str) -> None:
     """
     拡張子を指定して、ファイルを複製する。
     """
@@ -27,7 +28,7 @@ def copy_target_files(db_root, out_dir, ext):
             shutil.copy2(path, join(out_dir, ext))
 
 
-def make_gitignore(out_dir):
+def make_gitignore(out_dir: str | Path) -> None:
     """
     {out_dir}/.gitignoreファイルを作る。
     """
@@ -36,7 +37,7 @@ def make_gitignore(out_dir):
         f.write('*\n')
 
 
-def main(path_config_yaml):
+def main(path_config_yaml: str | Path) -> None:
     """
     設定ファイルを読み取って、使いそうなファイルを複製する。
     """

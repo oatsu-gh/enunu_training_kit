@@ -5,9 +5,11 @@
 指定したフォルダあるwavファイルを
 時間方向に反転して上書きする。
 """
+
 import warnings
 from glob import glob
 from os.path import isfile, join, splitext
+from pathlib import Path
 
 from tqdm import tqdm
 
@@ -16,7 +18,7 @@ with warnings.catch_warnings():
     import pydub
 
 
-def reverse_wavfile(path_in, path_out):
+def reverse_wavfile(path_in: str | Path, path_out: str | Path) -> None:
     """
     指定したWAVファイルを時間方向に反転して出力する。
     """
@@ -28,23 +30,20 @@ def reverse_wavfile(path_in, path_out):
     sound.reverse().export(path_out, format=ext_out)
 
 
-def main():
+def main() -> None:
     """
     一括変換する。
     """
     path = input('Select WAV directory or WAV file: ').strip('"')
 
     # 指定したパスがファイルなら1要素のリストにする。
-    if isfile(path):
-        wav_files = [path]
     # 指定したパスがフォルダなら再帰的に検索してリストにする。
-    else:
-        wav_files = glob(join(path, '**', '*.wav'), recursive=True)
+    wav_files = [path] if isfile(path) else glob(join(path, '**', '*.wav'), recursive=True)
 
     # 全ファイルを反転して上書き
     for path_wav in tqdm(wav_files):
         reverse_wavfile(path_wav, path_wav)
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

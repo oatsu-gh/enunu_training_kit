@@ -8,6 +8,7 @@ from functools import partial
 from glob import glob
 from os import makedirs
 from os.path import basename, join
+from pathlib import Path
 from sys import argv
 
 import utaupy as up
@@ -15,13 +16,13 @@ import yaml
 from tqdm.contrib.concurrent import process_map
 
 
-def _convert_one_full_to_mono(path_full, mono_lab_dir):
+def _convert_one_full_to_mono(path_full: str | Path, mono_lab_dir: str | Path) -> None:
     """1つのフルラベルをモノラベルに変換（並列処理用）"""
     full_label_obj = up.hts.load(path_full)
     full_label_obj.as_mono().write(join(mono_lab_dir, basename(path_full)))
 
 
-def main(path_config_yaml):
+def main(path_config_yaml: str | Path) -> None:
     """
     configファイルからフォルダを指定して、全体の処理を実行する。
     """

@@ -5,7 +5,7 @@ import sys
 import torch
 
 
-def get_parser():
+def get_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description='Clean checkpoint state and make a new checkpoint',
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
@@ -24,12 +24,12 @@ if __name__ == '__main__':
     print('Processisng:', args.input_file)
     print(f'File size (before): {size / 1024 / 1024:.3f} MB')
     for k in ['optimizer_state', 'lr_scheduler_state']:
-        if k in checkpoint.keys():
+        if k in checkpoint:
             del checkpoint[k]
 
     # For https://github.com/kan-bayashi/ParallelWaveGAN
     for k in ['optimizer', 'lr_scheduler', 'scheduler']:
-        if k in checkpoint.keys():
+        if k in checkpoint:
             del checkpoint[k]
     if 'model' in checkpoint and 'discriminator' in checkpoint['model']:
         del checkpoint['model']['discriminator']

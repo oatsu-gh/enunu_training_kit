@@ -13,6 +13,7 @@ import logging
 import warnings
 from glob import glob
 from os.path import join
+from pathlib import Path
 from statistics import mode
 from sys import argv
 
@@ -25,7 +26,7 @@ with warnings.catch_warnings():
     from pydub import AudioSegment
 
 
-def get_audio_info(path_wav):
+def get_audio_info(path_wav: str | Path) -> dict | None:
     """
     各WAVファイルの情報を取得（並列実行される）
     """
@@ -42,7 +43,7 @@ def get_audio_info(path_wav):
         return None
 
 
-def check_all_wav_files(wav_dir_in):
+def check_all_wav_files(wav_dir_in: str | Path) -> tuple[bool, bool, bool]:
     """
     全音声ファイルの情報を並列で取得し、検証する。
 
@@ -93,7 +94,7 @@ def check_all_wav_files(wav_dir_in):
     return mono_ok, sample_rate_ok, bit_depth_ok
 
 
-def main(path_config_yaml):
+def main(path_config_yaml: str | Path) -> None:
     """
     全体処理を実行する
     """

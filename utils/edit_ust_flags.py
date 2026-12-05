@@ -6,12 +6,13 @@
 """
 
 from glob import glob
+from pathlib import Path
 
 import utaupy
 from tqdm import tqdm
 
 
-def USTファイルのフラグを上書きする(USTファイルのパス, 新しいフラグ):
+def USTファイルのフラグを上書きする(USTファイルのパス: str | Path, 新しいフラグ: str) -> None:
     """
     指定したUSTファイルのフラグを上書きする。
     """
@@ -21,7 +22,7 @@ def USTファイルのフラグを上書きする(USTファイルのパス, 新�
     ust.write(USTファイルのパス)
 
 
-def main():
+def main() -> None:
     """
     全体の処理を実行
     """

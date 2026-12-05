@@ -15,12 +15,12 @@ from shutil import copy2
 import utaupy
 
 
-def compare_lab_and_ust(ust: utaupy.ust.Ust, lab: utaupy.label.Label, table: dict):
+def compare_lab_and_ust(ust: utaupy.ust.Ust, lab: utaupy.label.Label, table: dict) -> None:
     """
     音素が一致するか調べる。
     """
     ust_phonemes = utaupy.utils.ustobj2songobj(ust, table).as_mono()
-    for idx, (ph_lab, ph_ust) in enumerate(zip(lab, ust_phonemes)):
+    for idx, (ph_lab, ph_ust) in enumerate(zip(lab, ust_phonemes, strict=False)):
         if ph_lab.symbol != ph_ust.symbol:
             raise ValueError(
                 f'{idx} 番目の音素が一致しません。(lab: {ph_lab.symbol}, ust: {ph_ust.symbol})'
@@ -44,7 +44,7 @@ def get_cl_ratio_list(
     assert len(cl_phonemes_align) == len(cl_phonemes_score), '長さが一致しません'
 
     cl_ratio_list = []
-    for cl_align, cl_score in zip(cl_phonemes_align, cl_phonemes_score):
+    for cl_align, cl_score in zip(cl_phonemes_align, cl_phonemes_score, strict=False):
         # clを含むノートの長さ
         note_duration = cl_score.end - cl_score.start
         # clの発声時間
@@ -62,7 +62,7 @@ def get_cl_ratio_list(
     return cl_ratio_list
 
 
-def divide_cl(ust, label, table):
+def divide_cl(ust: utaupy.ust.Ust, label: utaupy.label.Label, table: dict) -> None:
     """
     clが含まれているノートを、ラベルを基準にして分割する。
     """
@@ -112,7 +112,7 @@ def divide_cl(ust, label, table):
     ust.notes = new_notes
 
 
-def main():
+def main() -> None:
     """
     ファイル指定して処理
     """
@@ -139,7 +139,7 @@ def main():
     backup_dir = join(dirname(__file__), 'backup', datetime.now().strftime('%Y-%m-%d-%H%M%S'))
     makedirs(backup_dir)
     # USTファイルを書き換える
-    for path_ust, path_lab in zip(ust_files, lab_files):
+    for path_ust, path_lab in zip(ust_files, lab_files, strict=False):
         print('---------------------------------')
         print(path_ust)
         print(path_lab)

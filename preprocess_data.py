@@ -7,10 +7,11 @@
 import logging
 import sys
 from os.path import dirname
-from sys import argv
-from shutil import rmtree
-from yaml import safe_load
 from pathlib import Path
+from shutil import rmtree
+from sys import argv
+
+from yaml import safe_load
 
 sys.path.append(dirname(__file__))
 
@@ -34,7 +35,7 @@ from stage0 import (
 )
 
 
-def main(path_config_yaml):
+def main(path_config_yaml: str | Path) -> None:
     """
     ステージ0の各ステップを順に実行する。
     """

@@ -6,19 +6,20 @@
 最初に長い休符で分割したのち、そのあと一定の長さまたは休符の出現回数ごとに分割する。
 """
 
-from sys import argv
-from pathlib import Path
+import itertools
 from functools import partial
-import utaupy
-
-from natsort import natsorted
-from utaupy.label import Label
-import yaml
 from os import makedirs
+from pathlib import Path
+from sys import argv
+
+import utaupy
+import yaml
+from natsort import natsorted
 from tqdm.contrib.concurrent import process_map
+from utaupy.label import Label
 
 
-def check_labfile_count_and_names(dirs: list[Path]):
+def check_labfile_count_and_names(dirs: list[Path]) -> None:
     """指定したフォルダ内にあるラベルのファイル数やファイル名が一致するか確認する。
 
     dirs: ラベルファイルが格納されているフォルダのリスト
@@ -58,7 +59,7 @@ def _segment_labels_at_pause(
     # 休符位置を確認
     pau_indices = [i for i, ph in enumerate(mono_score_label) if ph.symbol in pauses]
     # 休符直前～次の休符直前 でセグメントにする。最後の休符は無視される。
-    for start_idx, end_idx in zip(pau_indices[:-1], pau_indices[1:]):
+    for start_idx, end_idx in itertools.pairwise(pau_indices):
         mono_score_segments.append(mono_score_label[start_idx:end_idx])
         full_score_segments.append(full_score_label[start_idx:end_idx])
         mono_align_segments.append(mono_align_label[start_idx:end_idx])
@@ -73,7 +74,7 @@ def split_label_objects(
     full_align_label: Label,
     max_pause_duration: float,  # sec
     max_segment_length: float,  # sec
-    pauses: list[str] = None,
+    pauses: list[str] | None = None,
 ) -> tuple[list[Label], list[Label], list[Label], list[Label]]:
     """ラベルを休符で分割する。
 
@@ -126,7 +127,7 @@ def split_label_objects(
     current_full_align_seg = Label()
 
     for (short_mono_score_seg, short_full_score_seg, short_mono_align_seg, short_full_align_seg) in zip(
-        l_short_mono_score_segments, l_short_full_score_segments, l_short_mono_align_segments, l_short_full_align_segments
+        l_short_mono_score_segments, l_short_full_score_segments, l_short_mono_align_segments, l_short_full_align_segments, strict=False
     ):  # fmt: skip
         # 現在のセグメントの長さを計算する。
         current_segment_length = sum(ph.duration for ph in current_mono_score_seg)
@@ -176,6 +177,7 @@ def split_label_objects(
         l_full_score_segments,
         l_mono_align_segments,
         l_full_align_segments,
+        strict=False,
     ):
         len_mono_score_seg = len(mono_score_seg)
         len_full_score_seg = len(full_score_seg)
@@ -199,7 +201,9 @@ def split_label_objects(
     )
 
 
-def _process_one_song(song_paths_tuple, config, output_dirs):
+def _process_one_song(
+    song_paths_tuple: tuple[Path, Path, Path, Path], config: dict, output_dirs: list[Path]
+) -> None:
     """1曲分のラベル分割処理（並列処理用）"""
     (orig_mono_score_path, orig_full_score_path, orig_mono_align_path, orig_full_align_path) = (
         song_paths_tuple
@@ -225,7 +229,13 @@ def _process_one_song(song_paths_tuple, config, output_dirs):
 
     # セグメントを保存する。その際、ファイル名は元のファイル名にセグメント番号を付加する。
     for idx, (mono_score_seg, full_score_seg, mono_align_seg, full_align_seg) in enumerate(
-        zip(mono_score_segments, full_score_segments, mono_align_segments, full_align_segments)
+        zip(
+            mono_score_segments,
+            full_score_segments,
+            mono_align_segments,
+            full_align_segments,
+            strict=False,
+        )
     ):
         str_idx = str(idx).zfill(2)
         segment_name = f'{orig_mono_score_path.stem}__seg{str_idx}.lab'
@@ -235,7 +245,7 @@ def _process_one_song(song_paths_tuple, config, output_dirs):
         full_align_seg.write(output_dirs[3] / segment_name)
 
 
-def main(path_config_yaml: Path) -> None:
+def main(path_config_yaml: str | Path) -> None:
     """全体の処理をする。
 
     ラベルの読み取り → 分割 → 保存
@@ -290,6 +300,7 @@ def main(path_config_yaml: Path) -> None:
             in_full_score_round_lab_files,
             in_mono_align_round_lab_files,
             in_full_align_round_lab_files,
+            strict=False,
         )
     )
 

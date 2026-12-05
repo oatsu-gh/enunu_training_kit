@@ -4,33 +4,28 @@
 配布用のzipファイルを作る
 """
 
-from pathlib import Path
 import shutil
-from tqdm import tqdm
 import subprocess
-from shutil import make_archive
 import tomllib
+from pathlib import Path
+from shutil import make_archive
+
+from tqdm import tqdm
 
 PYTHON_DIR = 'python-3.12.10-embed-amd64'
 PORTABLEGIT_DIR = 'PortableGit-2.52.0'
 
 
-def pip_uninstall_torch(python_exe: str):
+def pip_uninstall_torch(python_exe: str) -> None:
     """
     PyTorchをアンインストールする
     """
     packages = ['torch', 'torchaudio', 'torchvision']
-    args = [
-        python_exe,
-        '-m',
-        'pip',
-        'uninstall',
-        '-y',
-    ] + packages
-    subprocess.run(args, check=True)  # noqa: S603
+    args = [python_exe, '-m', 'pip', 'uninstall', '-y', *packages]
+    subprocess.run(args, check=True)
 
 
-def pip_install_upgrade_requirements(python_exe: str, requirements_txt: str):
+def pip_install_upgrade_requirements(python_exe: str, requirements_txt: str) -> None:
     """
     pythonのパッケージを更新する
     NOTE: uv を使って高速に実施できると嬉しい。
@@ -47,7 +42,7 @@ def pip_install_upgrade_requirements(python_exe: str, requirements_txt: str):
         '--no-warn-script-location',
         '--disable-pip-version-check',
     ]
-    subprocess.run(args, check=True)  # noqa: S603
+    subprocess.run(args, check=True)
 
     # requirements.txt に記載されているパッケージを更新
     args = [
@@ -62,10 +57,10 @@ def pip_install_upgrade_requirements(python_exe: str, requirements_txt: str):
         str(requirements_txt),
         '--link-mode=copy',
     ]
-    subprocess.run(args, check=True)  # noqa: S603
+    subprocess.run(args, check=True)
 
 
-def remove_cache_files(target_dir: Path):
+def remove_cache_files(target_dir: Path) -> None:
     """
     キャッシュファイルを削除する。
     """
@@ -77,7 +72,7 @@ def remove_cache_files(target_dir: Path):
         shutil.rmtree(cache_dir)
 
 
-def copy_python_dir(python_dir: Path, dist_dir: Path):
+def copy_python_dir(python_dir: Path, dist_dir: Path) -> None:
     """
     配布のほうにPythonをコピーする
     """
@@ -93,7 +88,7 @@ def get_etk_version(path_toml: Path) -> str:
     return toml_dict['project']['version']
 
 
-def main(python_dir: Path = Path(PYTHON_DIR)):
+def main(python_dir: Path = Path(PYTHON_DIR)) -> None:
     """
     配布用のフォルダを作成する。
     """

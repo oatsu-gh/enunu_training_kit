@@ -3,13 +3,11 @@ name = "enunu_training_kit"
 version = "2.1.0"
 
 [tool.ruff]
+extend = "~/.config/ruff/ruff.toml"
 target-version = 'py312'
-line-length = 99
 
 [tool.ruff.lint]
-ignore = ['I001', 'C901', 'S101', 'T2', 'PTH', 'D', 'ANN', 'Q000', 'RET504']
-select = ['ALL']
-
-[tool.ruff.format]
-line-ending = 'lf'
-quote-style = 'single'
+# docstring rules are optional for enunu_training_kit
+extend-ignore = ['D']
+# Japanese comments and docstrings use full-width characters
+allowed-confusables = ['！', '？', '：', '（', '）', 'ノ', '～', 'σ']

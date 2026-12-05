@@ -10,11 +10,12 @@ from glob import glob
 # from datetime import datetime
 # from pprint import pprint
 from os.path import basename, splitext
+from pathlib import Path
 
 from tqdm import tqdm
 
 
-def read_log(path_log):
+def read_log(path_log: str | Path) -> tuple[list[str], list[str]]:
     """
     ログファイルを読み取って、結果を抽出して返す。
     """
@@ -34,13 +35,15 @@ def read_log(path_log):
     return loss_train_no_dev, loss_dev
 
 
-def generate_csv(loss_train_no_dev, loss_dev, path_csv_out):
+def generate_csv(
+    loss_train_no_dev: list[str], loss_dev: list[str], path_csv_out: str | Path
+) -> None:
     """
     loss_train_no_dev (list)
     loss_dev (list)
     """
     epoch_number_list = (str(i + 1) for i in range(len(loss_train_no_dev)))
-    l_data = list(zip(epoch_number_list, loss_train_no_dev, loss_dev))
+    l_data = list(zip(epoch_number_list, loss_train_no_dev, loss_dev, strict=False))
     # 出力用の文字列にする
     s_csv = 'epoch, loss(train_no_dev), loss(dev)\n'
     s_csv += '\n'.join([','.join(v) for v in l_data])
@@ -48,7 +51,7 @@ def generate_csv(loss_train_no_dev, loss_dev, path_csv_out):
         fc.write(s_csv)
 
 
-def main():
+def main() -> None:
     path_log_dir = input('path_log_dir: ').strip('"')
     list_path_log = glob(f'{path_log_dir}/**/*.log', recursive=True)
     for i, path_log in enumerate(tqdm(list_path_log)):

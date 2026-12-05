@@ -8,6 +8,7 @@ utaupyの仕様に沿ったフルラベルになってしまうことに注意�
 
 from glob import glob
 from os.path import join
+from pathlib import Path
 from sys import argv
 
 import utaupy as up
@@ -16,7 +17,7 @@ from tqdm import tqdm
 from utaupy.label import Label
 
 
-def merge_rests_mono(label: Label):
+def merge_rests_mono(label: Label) -> Label:
     """
     モノラベルの休符を結合する。
     休符はすべてpauにする。
@@ -41,7 +42,7 @@ def merge_rests_mono(label: Label):
     return new_label
 
 
-def merge_rests_mono_labfiles(mono_lab_dir):
+def merge_rests_mono_labfiles(mono_lab_dir: str | Path) -> None:
     mono_lab_files = glob(f'{mono_lab_dir}/*.lab')
     for path_lab in tqdm(mono_lab_files):
         label = up.label.load(path_lab)
@@ -49,7 +50,7 @@ def merge_rests_mono_labfiles(mono_lab_dir):
         label.write(path_lab)
 
 
-def main(path_config_yaml):
+def main(path_config_yaml: str | Path) -> None:
     with open(path_config_yaml, encoding='utf-8') as fy:
         config = yaml.safe_load(fy)
     out_dir = config['out_dir']

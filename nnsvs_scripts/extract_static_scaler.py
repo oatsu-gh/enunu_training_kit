@@ -8,19 +8,19 @@ from nnsvs.util import StandardScaler
 from omegaconf import OmegaConf
 
 
-def get_parser():
+def get_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Extract static scaler from static+dynamic scaler",
+        description='Extract static scaler from static+dynamic scaler',
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    parser.add_argument("input_file", type=str, help="input file")
-    parser.add_argument("model_config", type=str, help="model config")
-    parser.add_argument("output_file", type=str, help="output file")
+    parser.add_argument('input_file', type=str, help='input file')
+    parser.add_argument('model_config', type=str, help='model config')
+    parser.add_argument('output_file', type=str, help='output file')
 
     return parser
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     args = get_parser().parse_args(sys.argv[1:])
     model_config = OmegaConf.load(args.model_config)
 

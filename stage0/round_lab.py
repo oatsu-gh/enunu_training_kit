@@ -12,6 +12,7 @@ LABファイルの時刻丸めを行う。(5ms)
 from glob import glob
 from os import makedirs
 from os.path import basename, join
+from pathlib import Path
 from sys import argv
 
 import utaupy as up
@@ -19,7 +20,7 @@ import yaml
 from tqdm import tqdm
 
 
-def round_lab_files(lab_dir_in, lab_dir_out, step_size):
+def round_lab_files(lab_dir_in: str | Path, lab_dir_out: str | Path, step_size: int) -> None:
     """
     フォルダを指定し、そのフォルダ内のLABファイルの発声時刻を丸めて、新たなフォルダに保存する。
     """
@@ -32,7 +33,7 @@ def round_lab_files(lab_dir_in, lab_dir_out, step_size):
         label.write(path_lab_round)
 
 
-def main(path_config_yaml):
+def main(path_config_yaml: str | Path) -> None:
     """
     configを読み取ってフォルダを指定し、全体の処理を実行する。
     """

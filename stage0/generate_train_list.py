@@ -17,7 +17,7 @@ from pathlib import Path
 from sys import argv
 
 import yaml
-from natsort import natsorted  # type: ignore
+from natsort import natsorted
 
 
 def generate_train_list_by_segment(
@@ -178,7 +178,7 @@ def generate_train_list(out_dir: Path, interval: int, select_by: str = 'segment'
     print('- train_list :', path_train_list)
 
 
-def main(path_config_yaml):
+def main(path_config_yaml: str | Path) -> None:
     """
     フォルダを指定して実行
     """

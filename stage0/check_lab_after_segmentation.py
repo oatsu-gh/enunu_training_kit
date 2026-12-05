@@ -7,6 +7,7 @@
 import logging
 from glob import glob
 from os.path import dirname, expanduser, join
+from pathlib import Path
 from sys import argv
 
 import utaupy as up
@@ -14,7 +15,7 @@ import yaml
 from tqdm import tqdm
 
 
-def check_lab_files(lab_dir, threshold=0):
+def check_lab_files(lab_dir: str | Path, threshold: int = 0) -> None:
     """
     発声時間が負でないか点検する。
     """
@@ -27,14 +28,16 @@ def check_lab_files(lab_dir, threshold=0):
             logging.error('LABファイルの発声時刻に不具合があります。(%s)', path_mono)
     if len(invalid_lab_files) != 0:
         message = '  \n'.join(
-            ['LABファイルの発声時刻に不具合があります。以下のファイルを点検してください。']
-            + invalid_lab_files
+            [
+                'LABファイルの発声時刻に不具合があります。以下のファイルを点検してください。',
+                *invalid_lab_files,
+            ]
         )
         # logging.exception(message)
         raise Exception(message)
 
 
-def main(path_config_yaml):
+def main(path_config_yaml: str | Path) -> None:
     """
     config.yaml から歌唱DBのパスを取得して、
     そのDB中のLABファイルを点検する。

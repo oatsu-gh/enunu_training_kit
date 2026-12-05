@@ -13,6 +13,7 @@ from functools import partial
 from glob import glob
 from os import makedirs
 from os.path import basename, expanduser, splitext
+from pathlib import Path
 from shutil import copy
 from sys import argv
 
@@ -27,7 +28,7 @@ with warnings.catch_warnings():
     from pydub import AudioSegment
 
 
-def lab_fix_offset(path_lab):
+def lab_fix_offset(path_lab: str | Path) -> None:
     """
     ラベルの開始時刻をゼロにする。(音声を切断したため。)
     ファイルは上書きする。
@@ -43,8 +44,8 @@ def lab_fix_offset(path_lab):
 
 
 def prepare_data_for_timelag_models(
-    full_align_round_seg_files: list, full_score_round_seg_files: list, timelag_dir
-):
+    full_align_round_seg_files: list, full_score_round_seg_files: list, timelag_dir: str | Path
+) -> None:
     """
     timilagモデル用にラベルファイルをコピーする
 
@@ -68,7 +69,9 @@ def prepare_data_for_timelag_models(
         copy(path_lab, f'{label_phone_score_dir}/{basename(path_lab)}')
 
 
-def prepare_data_for_duration_models(full_align_round_seg_files: list, duration_dir):
+def prepare_data_for_duration_models(
+    full_align_round_seg_files: list, duration_dir: str | Path
+) -> None:
     """
     durationモデル用にラベルファイルを複製する。
     """
@@ -83,7 +86,9 @@ def prepare_data_for_duration_models(full_align_round_seg_files: list, duration_
         lab_fix_offset(path_lab_out)
 
 
-def _segment_one_wav(path_wav, acoustic_wav_dir, full_align_round_seg_files):
+def _segment_one_wav(
+    path_wav: str | Path, acoustic_wav_dir: str | Path, full_align_round_seg_files: list
+) -> None:
     """1つのWAVファイルを処理（並列処理用）"""
     songname = splitext(basename(path_wav))[0]
 
@@ -111,7 +116,7 @@ def prepare_data_for_acoustic_models(
     full_score_round_seg_files: list,
     wav_files: list,
     acoustic_dir: str,
-):
+) -> None:
     """
     acousticモデル用に音声ファイルとラベルファイルを複製する。
     """
@@ -149,7 +154,7 @@ def prepare_data_for_acoustic_models(
         lab_fix_offset(path_lab_out)
 
 
-def main(path_config_yaml):
+def main(path_config_yaml: str | Path) -> None:
     """
     フォルダを指定して全体の処理をやる
     """

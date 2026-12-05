@@ -9,18 +9,18 @@ from functools import partial
 from glob import glob
 from os import makedirs
 from os.path import basename, splitext
+from pathlib import Path
 from sys import argv
-from typing import Union
 
 import utaupy as up
 import yaml
-from natsort import natsorted  # pyright: ignore[reportMissingImports]
+from natsort import natsorted
 from tqdm.contrib.concurrent import process_map
 from utaupy.hts import HTSFullLabel
 from utaupy.label import Label
 
 
-def all_phonemes_are_rest(label: Union[Label, HTSFullLabel]) -> bool:
+def all_phonemes_are_rest(label: Label | HTSFullLabel) -> bool:
     """
     フルラベルまたはモノラベル中に休符しかないかどうか判定
     """
@@ -47,7 +47,7 @@ def split_mono_label_short(label: Label) -> list[Label]:
     return result
 
 
-def split_mono_label_middle(label: Label, frequency) -> list[Label]:
+def split_mono_label_middle(label: Label, frequency: int) -> list[Label]:
     """
     モノラベルを分割する。分割後の複数のLabelからなるリストを返す。
     pauが10回出現するたびに分割する。
@@ -184,8 +184,8 @@ def split_full_label_long(full_label: HTSFullLabel) -> list:
 
 
 def split_label(
-    label: Union[Label, HTSFullLabel], mode: str, middle_frequency: int
-) -> list[Union[Label, HTSFullLabel]]:
+    label: Label | HTSFullLabel, mode: str, middle_frequency: int
+) -> list[Label] | list[HTSFullLabel]:
     """
     ラベルを分割してリストにして返す。フルラベルとモノラベルを自動で使い分ける。
     mode: 'short' か 'long' のいずれか
@@ -210,7 +210,7 @@ def split_label(
     return result
 
 
-def remove_zensou_and_kousou(path_lab) -> None:
+def remove_zensou_and_kousou(path_lab: str | Path) -> None:
     """
     長すぎてGPUメモリを食いつぶすような音素を除去(前奏、間奏、後奏とか)
     """
@@ -219,7 +219,9 @@ def remove_zensou_and_kousou(path_lab) -> None:
     label.write(path_lab)
 
 
-def process_label_file(path, out_dir, mode, frequency, file_type) -> None:
+def process_label_file(
+    path: str | Path, out_dir: str | Path, mode: str, frequency: int, file_type: str
+) -> None:
     """ラベルファイルを処理する共通関数
 
     Args:
@@ -232,10 +234,7 @@ def process_label_file(path, out_dir, mode, frequency, file_type) -> None:
     songname = splitext(basename(path))[0]
 
     # ファイルタイプに応じてラベルをロード
-    if file_type.startswith('full'):
-        label = up.hts.load(path)
-    else:  # mono
-        label = up.label.load(path)
+    label = up.hts.load(path) if file_type.startswith('full') else up.label.load(path)
 
     # セグメント化と保存
     for idx, segment in enumerate(split_label(label, mode, frequency)):
@@ -243,12 +242,12 @@ def process_label_file(path, out_dir, mode, frequency, file_type) -> None:
 
         # ファイルタイプに応じて書き込み
         if file_type.startswith('full'):
-            segment.write(path_out, strict_sinsy_style=False)  # pyright: ignore[reportCallIssue]
+            segment.write(path_out, strict_sinsy_style=False)  # ty: ignore[unknown-argument]  # segment is HTSFullLabel here
         else:  # mono
             segment.write(path_out)
 
 
-def main(path_config_yaml, max_workers=None) -> None:
+def main(path_config_yaml: str | Path, max_workers: int | None = None) -> None:
     """
     ラベルファイルを取得して分割する。（並列処理版）
 

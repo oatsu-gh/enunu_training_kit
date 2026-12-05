@@ -5,14 +5,16 @@
 時間方向に反転して上書きする。
 WAVがLABより長いとラベル位置が狂うので注意。
 """
+
 from glob import glob
 from os.path import isfile, join, splitext
+from pathlib import Path
 
 import utaupy
 from tqdm import tqdm
 
 
-def reverse_labfile(path_in, path_out):
+def reverse_labfile(path_in: str | Path, path_out: str | Path) -> None:
     """
     指定したLABファイルの時系列を反転して出力する。
     """
@@ -34,19 +36,16 @@ def reverse_labfile(path_in, path_out):
     new_label.write(path_out)
 
 
-def main():
+def main() -> None:
     path = input('Select LAB directory or LAB file: ').strip('"')
     # 指定したパスがファイルなら1要素のリストにする。
-    if isfile(path):
-        lab_files = [path]
     # 指定したパスがフォルダなら再帰的に検索してリストにする。
-    else:
-        lab_files = glob(join(path, '**', '*.lab'), recursive=True)
+    lab_files = [path] if isfile(path) else glob(join(path, '**', '*.lab'), recursive=True)
     # 全ファイルを反転して上書き
     for path_lab in tqdm(lab_files):
         assert splitext(path_lab)[1] == '.lab'
         reverse_labfile(path_lab, path_lab)
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

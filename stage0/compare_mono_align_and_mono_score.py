@@ -15,31 +15,33 @@ from itertools import chain
 
 # from os import makedirs
 from os.path import basename
+from pathlib import Path
 from sys import argv
-from typing import Union
 
 import utaupy as up
 import yaml
-from natsort import natsorted  # type: ignore
+from natsort import natsorted
 from tqdm import tqdm
 
 VOWELS = {'a', 'i', 'u', 'e', 'o', 'A', 'I', 'U', 'E', 'O', 'N'}
 
 
-def phoneme_is_ok(path_mono_align_lab, path_mono_score_lab):
+def phoneme_is_ok(path_mono_align_lab: str | Path, path_mono_score_lab: str | Path) -> bool:
     """
     音素数と音素記号が一致するかチェックする。
     """
     mono_align_label = up.label.load(path_mono_align_lab)
     mono_score_label = up.label.load(path_mono_score_lab)
     # 全音素記号が一致したらTrueを返す
-    for mono_align_phoneme, mono_score_phoneme in zip(mono_align_label, mono_score_label):
+    for mono_align_phoneme, mono_score_phoneme in zip(
+        mono_align_label, mono_score_label, strict=False
+    ):
         if mono_align_phoneme.symbol != mono_score_phoneme.symbol:
             error_message = '\n'.join(
                 [
                     f'DB同梱のラベルと楽譜から生成したラベルの音素記号が一致しません。({basename(path_mono_align_lab)})',
-                    f'  DB同梱のラベル  : {mono_align_phoneme}\t({path_mono_align_lab})',  # noqa:E501
-                    f'  楽譜からのラベル: {mono_score_phoneme}\t({path_mono_score_lab})',  # noqa:E501
+                    f'  DB同梱のラベル  : {mono_align_phoneme}\t({path_mono_align_lab})',
+                    f'  楽譜からのラベル: {mono_score_phoneme}\t({path_mono_score_lab})',
                 ]
             )
             logging.error(error_message)
@@ -48,8 +50,8 @@ def phoneme_is_ok(path_mono_align_lab, path_mono_score_lab):
         error_message = '\n'.join(
             [
                 f'DB同梱のラベルと楽譜から生成したラベルの音素数が一致しません。({basename(path_mono_align_lab)})',
-                f'  DB同梱ラベルの音素数    : {len(mono_align_label)}\t({path_mono_align_lab})',  # noqa:E501
-                f'  楽譜からのラベルの音素数: {len(mono_score_label)}\t({path_mono_score_lab})',  # noqa:E501
+                f'  DB同梱ラベルの音素数    : {len(mono_align_label)}\t({path_mono_align_lab})',
+                f'  楽譜からのラベルの音素数: {len(mono_score_label)}\t({path_mono_score_lab})',
             ]
         )
         logging.error(error_message)
@@ -57,7 +59,7 @@ def phoneme_is_ok(path_mono_align_lab, path_mono_score_lab):
     return True
 
 
-def force_start_with_zero(path_mono_align_lab):
+def force_start_with_zero(path_mono_align_lab: str | Path) -> None:
     """
     最初の音素(pau)の開始時刻を0にする。
     LABの元のiniの、左ブランクとか先行発声が動かされてると0ではなくなってしまうため。
@@ -75,7 +77,7 @@ def force_start_with_zero(path_mono_align_lab):
 
 
 def calc_median_mean_pstdev(
-    mono_align_lab_files: list[str], mono_score_lab_files: list[str], vowels=VOWELS
+    mono_align_lab_files: list[str], mono_score_lab_files: list[str], vowels: set[str] = VOWELS
 ) -> tuple[int, int, int]:
     """
     ラベルと楽譜の母音のdurationの差の、統計値を求める。
@@ -103,7 +105,7 @@ def calc_median_mean_pstdev(
     # durationの差の一覧
     duration_differences = [
         ph_align.duration - ph_score.duration
-        for ph_align, ph_score in zip(mono_align_phonemes, mono_score_phonemes)
+        for ph_align, ph_score in zip(mono_align_phonemes, mono_score_phonemes, strict=False)
     ]
     # 中央値
     return (
@@ -114,10 +116,10 @@ def calc_median_mean_pstdev(
 
 
 def offet_is_ok(
-    path_mono_align_lab,
-    path_mono_score_lab,
-    mean_100ns: Union[int, float],
-    stdev_100ns: Union[int, float],
+    path_mono_align_lab: str | Path,
+    path_mono_score_lab: str | Path,
+    mean_100ns: int | float,
+    stdev_100ns: int | float,
     mode: str,
 ) -> bool:
     """
@@ -134,7 +136,7 @@ def offet_is_ok(
     # 設定した閾値以上差があるか調べる
     duration_difference = mono_align_label[0].duration - mono_score_label[0].duration
     if not lower_threshold < duration_difference < upper_threshold:
-        warning_message = 'DB同梱のラベルの前奏が楽譜より {} ミリ秒以上早いか、{} ミリ秒以上長いです。({} ms) ({})'.format(  # noqa: E501,UP032
+        warning_message = 'DB同梱のラベルの前奏が楽譜より {} ミリ秒以上早いか、{} ミリ秒以上長いです。({} ms) ({})'.format(  # noqa: UP032
             round(lower_threshold / 10000),
             round(upper_threshold / 10000),
             round(duration_difference / 10000),
@@ -147,12 +149,12 @@ def offet_is_ok(
 
 
 def vowel_durations_are_ok(
-    path_mono_align_lab,
-    path_mono_score_lab,
-    mean_100ns: Union[int, float],
-    stdev_100ns: Union[int, float],
+    path_mono_align_lab: str | Path,
+    path_mono_score_lab: str | Path,
+    mean_100ns: int | float,
+    stdev_100ns: int | float,
     mode: str,
-    vowels=VOWELS,
+    vowels: set[str] = VOWELS,
 ) -> bool:
     """
     母音の長さを比較して、楽譜中で歌詞ずれが起きていないかチェックする。
@@ -175,7 +177,7 @@ def vowel_durations_are_ok(
     ok_flag = True
     # 休符を比較
     for i, (phoneme_align, phoneme_score) in enumerate(
-        zip(mono_align_label[:-1], mono_score_label[:-1])
+        zip(mono_align_label[:-1], mono_score_label[:-1], strict=False)
     ):
         duration_difference = phoneme_align.duration - phoneme_score.duration
         if mono_align_label[i + 1].symbol in ['cl', 'pau']:
@@ -186,7 +188,7 @@ def vowel_durations_are_ok(
         ):
             warning_message = '\n'.join(
                 [
-                    'DB同梱のラベルが楽譜から生成したラベルの母音より {} ミリ秒以上短いか、{} ミリ秒以上長いです。平均値 ± {}σ の範囲外です。({} ms) ({})'.format(  # noqa: E501,UP032
+                    'DB同梱のラベルが楽譜から生成したラベルの母音より {} ミリ秒以上短いか、{} ミリ秒以上長いです。平均値 ± {}σ の範囲外です。({} ms) ({})'.format(  # noqa: UP032
                         round(lower_threshold / 10000),
                         round(upper_threshold / 10000),
                         k,
@@ -194,8 +196,8 @@ def vowel_durations_are_ok(
                         basename(path_mono_align_lab),
                     ),
                     f'  直前の音素: {mono_align_label[i - 1].symbol}',
-                    f'  DB同梱のラベル  : {phoneme_align}\t({phoneme_align.duration / 10000} ms)\t{path_mono_align_lab}',  # noqa: E501
-                    f'  楽譜からのラベル: {phoneme_score}\t({phoneme_score.duration / 10000} ms)\t{path_mono_score_lab}',  # noqa: E501
+                    f'  DB同梱のラベル  : {phoneme_align}\t({phoneme_align.duration / 10000} ms)\t{path_mono_align_lab}',
+                    f'  楽譜からのラベル: {phoneme_score}\t({phoneme_score.duration / 10000} ms)\t{path_mono_score_lab}',
                     f'  直後の音素: {mono_align_label[i + 1].symbol}',
                 ]
             )
@@ -204,7 +206,7 @@ def vowel_durations_are_ok(
     return ok_flag
 
 
-def main(path_config_yaml):
+def main(path_config_yaml: str | Path) -> None:
     """
     全体の処理をやる。
     """
@@ -223,7 +225,9 @@ def main(path_config_yaml):
     # 音素記号や最初の休符の長さが一致するか確認する。
     print('Comparing mono-align-LAB and mono-score-LAB')
     invalid_basenames = []
-    for path_mono_align, path_mono_score in zip(tqdm(mono_align_files), mono_score_files):
+    for path_mono_align, path_mono_score in zip(
+        tqdm(mono_align_files), mono_score_files, strict=False
+    ):
         if not phoneme_is_ok(path_mono_align, path_mono_score):
             invalid_basenames.append(basename(path_mono_align))
 
@@ -233,7 +237,9 @@ def main(path_config_yaml):
 
     # 前奏の長さを点検
     print('Checking first pau duration')
-    for path_mono_align, path_mono_score in zip(tqdm(mono_align_files), mono_score_files):
+    for path_mono_align, path_mono_score in zip(
+        tqdm(mono_align_files), mono_score_files, strict=False
+    ):
         if not offet_is_ok(
             path_mono_align,
             path_mono_score,
@@ -250,7 +256,9 @@ def main(path_config_yaml):
 
     # 音素長をチェックする。
     print('Comparing mono-align-LAB durations and mono-score-LAB durations')
-    for path_mono_align, path_mono_score in zip(tqdm(mono_align_files), mono_score_files):
+    for path_mono_align, path_mono_score in zip(
+        tqdm(mono_align_files), mono_score_files, strict=False
+    ):
         vowel_durations_are_ok(
             path_mono_align,
             path_mono_score,
