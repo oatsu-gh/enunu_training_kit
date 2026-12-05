@@ -187,7 +187,7 @@ if __name__ == '__main__':
             f0 = contf0.copy()
             f0[vuv < 0.5] = 0
 
-            usfgan_feat_path = out_hdf5_dir / f'{utt_id}.h5'
+            usfgan_feat_path = str(out_hdf5_dir / f'{utt_id}.h5')
             write_hdf5(usfgan_feat_path, '/uv', vuv)
             write_hdf5(usfgan_feat_path, '/f0', f0)
             write_hdf5(usfgan_feat_path, '/contf0', contf0)
