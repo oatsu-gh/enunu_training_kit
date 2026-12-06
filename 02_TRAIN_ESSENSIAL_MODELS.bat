@@ -12,6 +12,8 @@
 .\PortableGit-2.52.0\bin\bash.exe .\run.sh --stage 2 --stop_stage 3
 @REM train acoustic model
 .\PortableGit-2.52.0\bin\bash.exe .\run.sh --stage 4 --stop_stage 4
+@REM train nucleus timing model (optional; replaces timelag + duration at synthesis with use_nucleus_timing: true)
+@REM .\PortableGit-2.52.0\bin\bash.exe .\run.sh --stage 5 --stop_stage 5
 @REM synthesis test
 .\PortableGit-2.52.0\bin\bash.exe .\run.sh --stage 6 --stop_stage 6
 

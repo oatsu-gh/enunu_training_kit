@@ -38,6 +38,15 @@ if [ ${stage} -le 4 ] && [ ${stop_stage} -ge 4 ]; then
     . $NNSVS_COMMON_ROOT/train_acoustic.sh
 fi
 
+if [ ${stage} -le 5 ] && [ ${stop_stage} -ge 5 ]; then
+    echo "========================================="
+    echo "#                                       #"
+    echo "#   stage 5: TRAIN nucleus timing model #"
+    echo "#                                       #"
+    echo "========================================="
+    . $NNSVS_COMMON_ROOT/train_nucleus_timing.sh
+fi
+
 if [ ${stage} -le 6 ] && [ ${stop_stage} -ge 6 ]; then
     echo "========================================="
     echo "#                                       #"

@@ -1,0 +1,18 @@
+# Nucleus timing model with a 4-component MDN output (old default)
+stream_sizes: [1]
+has_dynamic_features: [false]
+stream_weights: [1]
+
+netG:
+  _target_: nnsvs.model.VariancePredictor
+  # duration features (hed dim) + role one-hot (3) + prev/next note length (2)
+  # NOTE: train_nucleus_timing.sh overrides this with the dumped feature dim
+  in_dim: 283 # jp_etk_002.hed (278) + 5
+  out_dim: 1
+  hidden_dim: 128
+  num_layers: 5
+  kernel_size: 5
+  dropout: 0.3
+  use_mdn: true
+  num_gaussians: 4
+  init_type: "kaiming_normal"

@@ -35,6 +35,14 @@ else
     fi
 fi
 
+# Optional nucleus timing model (stage 5) instead of timelag + duration
+# NOTE: timelag and duration models are still loaded by nnsvs.bin.synthesis
+nucleus_timing_args=""
+if [ "${use_nucleus_timing:-false}" = true ]; then
+    nucleus_timing_args="+nucleus_timing.exp_dir=$expdir/$nucleus_timing_model +nucleus_timing.checkpoint=${nucleus_timing_eval_checkpoint:-latest.pth}"
+    dst_name=${dst_name}_${nucleus_timing_model}
+fi
+
 for s in ${testsets[@]}; do
     for input in label_phone_score label_phone_align; do
         if [ $input = label_phone_score ]; then
@@ -64,6 +72,6 @@ for s in ${testsets[@]}; do
         utt_list=./data/list/$s.list \
         in_dir=data/acoustic/$input/ \
         out_dir=$expdir/$dst_name/$s/$input \
-        ++synthesis.dtype=$dtype
+        ++synthesis.dtype=$dtype $nucleus_timing_args
     done
 done

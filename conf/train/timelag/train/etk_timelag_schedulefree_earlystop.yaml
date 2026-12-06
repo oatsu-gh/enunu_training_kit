@@ -1,0 +1,12 @@
+# etk_timelag_schedulefree + early stopping on the dev loss
+defaults:
+  - etk_timelag_schedulefree
+  - _self_
+
+early_stopping:
+  # epochs without dev loss improvement before stopping; null / 0 disables.
+  patience: 150
+  # only an improvement larger than this counts
+  min_delta: 0.0
+  # overwrite latest.pth with best_loss.pth at the end
+  restore_best: true

@@ -74,16 +74,24 @@ trajectory_smoothing_cutoff: 50
 # *_data: data configs (e.g., batch size)
 
 timelag_model: etk_timelag_vp_mdn
-timelag_train: etk_timelag_schedulefree
+timelag_train: etk_timelag_schedulefree_earlystop
 timelag_data: etk_timelag
 
 duration_model: etk_duration_vp_mdn
-duration_train: etk_duration_schedulefree
+duration_train: etk_duration_schedulefree_earlystop
 duration_data: etk_duration
 
 acoustic_model: etk_acoustic_nnsvs_world_multi_ar_f0_diff_mgcbap
-acoustic_train: etk_acoustic_diffusion_schedulefree
+acoustic_train: etk_acoustic_diffusion_schedulefree_earlystop
 acoustic_data: etk_acoustic_world_diffusion
+
+# Nucleus timing model (stage 5; replaces timelag + duration, conf/train/nucleus_timing/)
+# Default: Laplace regression with log consonant durations
+nucleus_timing_model: etk_nucleus_timing_vp_laplace
+nucleus_timing_train: etk_nucleus_timing_earlystop
+nucleus_timing_data: etk_nucleus_timing
+# true: predict consonant durations instead of log durations (old behavior)
+nucleus_timing_linear_consonant: false
 
 postfilter_model: postfilter_bap
 postfilter_train: bap
@@ -109,6 +117,10 @@ acoustic_hydra_optuna_sweeper_n_trials: 100
 # conf/synthesis/synthesis/${synthesis}
 # If you use uSFGAN or SiFi-GAN, please set `world_gv_usfgan` or `melf0_gv_usfgan`
 synthesis: world_gv_usfgan
+
+# Use the nucleus timing model (stage 5) instead of timelag + duration models
+use_nucleus_timing: false
+nucleus_timing_eval_checkpoint: latest.pth
 
 # latest.pth or best_loss.pth
 timelag_eval_checkpoint: best_loss.pth

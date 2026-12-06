@@ -1,0 +1,7 @@
+# smoke test (2 epochs, CPU)
+defaults:
+  - etk_nucleus_timing_earlystop
+  - _self_
+
+nepochs: 2
+checkpoint_epoch_interval: 2
