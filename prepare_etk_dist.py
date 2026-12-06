@@ -163,6 +163,7 @@ def main(python_dir: Path = Path(PYTHON_DIR)) -> None:
         '02_TRAIN_ESSENSIAL_MODELS.bat',
         '03_TRAIN_VOCODER_MODEL.bat',
         '04_PACK_MODELS.bat',
+        '05_TRAIN_NUCLEUS_TIMING_MODEL.bat',
         'config.yaml',
         'install_torch_cpu.bat',
         'LICENSE.txt',

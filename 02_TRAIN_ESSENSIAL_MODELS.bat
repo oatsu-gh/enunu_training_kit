@@ -10,11 +10,19 @@
 
 @REM train timelag and acoustic models
 .\PortableGit-2.52.0\bin\bash.exe .\run.sh --stage 2 --stop_stage 3
+@if errorlevel 1 goto :error
 @REM train acoustic model
 .\PortableGit-2.52.0\bin\bash.exe .\run.sh --stage 4 --stop_stage 4
-@REM train nucleus timing model (optional; replaces timelag + duration at synthesis with use_nucleus_timing: true)
-@REM .\PortableGit-2.52.0\bin\bash.exe .\run.sh --stage 5 --stop_stage 5
+@if errorlevel 1 goto :error
+@REM nucleus timing model (optional): 05_TRAIN_NUCLEUS_TIMING_MODEL.bat
 @REM synthesis test
 .\PortableGit-2.52.0\bin\bash.exe .\run.sh --stage 6 --stop_stage 6
+@if errorlevel 1 goto :error
 
 PAUSE
+@exit /b 0
+
+:error
+@echo === ERROR: the stage above failed. Please check the messages above. ===
+PAUSE
+@exit /b 1

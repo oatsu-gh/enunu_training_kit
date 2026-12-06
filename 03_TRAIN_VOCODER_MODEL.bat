@@ -11,8 +11,16 @@
 
 @REM Prepare vocoder training data (stage1 is required in advance)
 .\PortableGit-2.52.0\bin\bash.exe .\run.sh --stage 9 --stop_stage 9
+@if errorlevel 1 goto :error
 
-@REM Train vocoder (uSFGAN) model
+@REM Train vocoder (uSFGAN, or Wavehax for feature_type: llsm) model
 .\PortableGit-2.52.0\bin\bash.exe .\run.sh --stage 11 --stop_stage 11
+@if errorlevel 1 goto :error
 
 PAUSE
+@exit /b 0
+
+:error
+@echo === ERROR: the stage above failed. Please check the messages above. ===
+PAUSE
+@exit /b 1

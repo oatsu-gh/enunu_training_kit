@@ -10,17 +10,28 @@
 
 @REM train timelag and acoustic models
 .\PortableGit-2.52.0\bin\bash.exe .\run.sh --stage 2 --stop_stage 3
+@if errorlevel 1 goto :error
 
 @REM train acoustic model
 .\PortableGit-2.52.0\bin\bash.exe .\run.sh --stage 4 --stop_stage 4
+@if errorlevel 1 goto :error
 
 @REM synthesis test
 .\PortableGit-2.52.0\bin\bash.exe .\run.sh --stage 6 --stop_stage 6
+@if errorlevel 1 goto :error
 
 @REM prepare vocoder training data (stage1 is required in advance)
 .\PortableGit-2.52.0\bin\bash.exe .\run.sh --stage 9 --stop_stage 9
+@if errorlevel 1 goto :error
 
-@REM train vocoder (uSFGAN) model
+@REM train vocoder (uSFGAN, or Wavehax for feature_type: llsm) model
 .\PortableGit-2.52.0\bin\bash.exe .\run.sh --stage 11 --stop_stage 11
+@if errorlevel 1 goto :error
 
 PAUSE
+@exit /b 0
+
+:error
+@echo === ERROR: the stage above failed. Please check the messages above. ===
+PAUSE
+@exit /b 1
