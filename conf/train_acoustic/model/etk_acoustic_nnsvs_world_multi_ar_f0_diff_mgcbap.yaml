@@ -13,6 +13,8 @@
 #   1. Set `embed_dim` to null to disable phoneme embedding (the easiest way)
 #   2. Find start and end indices of current-phoneme contexts in your hed file
 #      and set them to `in_ph_start_idx` and `in_ph_end_idx` respectively.
+#      Set them to null to compute them from the hed file (data.question_path)
+#      automatically. Note that in_ph_end_idx is the last C-Phone index + 1.
 # Using phoneme embedding may improve intelligiblity a little, but it is OK
 # not to use it based on our experiments.
 # Please carefully check hed-specific configurations.
@@ -67,7 +69,7 @@ netG:
     # out_dim must be equal to the dimension of log-F0
     out_dim: 1
     in_ph_start_idx: 55 # NOTE: need to be changed for each hed file
-    in_ph_end_idx: 106 # NOTE: need to be changed for each hed file
+    in_ph_end_idx: 107 # NOTE: need to be changed for each hed file
     # set to null to disable phoneme embedding
     embed_dim: null # default: 256
     ff_hidden_dim: 256
@@ -105,7 +107,7 @@ netG:
       # This must be equal to netG.mgc_model.in_dim
       in_dim: 283 # (x, lf0) # NOTE: need to be changed for each hed file (hed_dim+5)
       in_ph_start_idx: 55 # NOTE: need to be changed for each hed file
-      in_ph_end_idx: 106 # NOTE: need to be changed for each hed file
+      in_ph_end_idx: 107 # NOTE: need to be changed for each hed file
       # set to null to disable phoneme embedding
       embed_dim: null # default: 256
       ff_hidden_dim: 512
@@ -148,7 +150,7 @@ netG:
       # This must be equal to netG.bap_model.in_dim
       in_dim: 283 # (x, lf0) # NOTE: need to be changed for each hed file (hed_dim+5)
       in_ph_start_idx: 55 # NOTE: need to be changed for each hed file
-      in_ph_end_idx: 106 # NOTE: need to be changed for each hed file
+      in_ph_end_idx: 107 # NOTE: need to be changed for each hed file
       # set to null to disable phoneme embedding
       embed_dim: null # default: 256
       ff_hidden_dim: 256
@@ -179,7 +181,7 @@ netG:
     _target_: nnsvs.model.FFConvLSTM
     in_dim: 343 # (x, lf0, mgc) # NOTE: need to be changed for each hed file (hed_dim+65)
     in_ph_start_idx: 55 # NOTE: need to be changed for each hed file
-    in_ph_end_idx: 106 # NOTE: need to be changed for each hed file
+    in_ph_end_idx: 107 # NOTE: need to be changed for each hed file
     # set to null to disable phoneme embedding
     embed_dim: null # default: 256
     ff_hidden_dim: 256

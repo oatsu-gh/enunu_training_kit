@@ -15,6 +15,8 @@
 #   1. Set `embed_dim` to null to disable phoneme embedding (the easiest way)
 #   2. Find start and end indices of current-phoneme contexts in your hed file
 #      and set them to `in_ph_start_idx` and `in_ph_end_idx` respectively.
+#      Set them to null to compute them from the hed file (data.question_path)
+#      automatically. Note that in_ph_end_idx is the last C-Phone index + 1.
 # Using phoneme embedding may improve intelligiblity a little, but it is OK
 # not to use it based on our experiments.
 # Please carefully check hed-specific configurations.

@@ -25,6 +25,7 @@ fi
 
 xrun $PYTHON_EXE -m nnsvs.bin.train $ext $hydra_opt \
     model=$duration_model train=$duration_train data=$duration_data \
+    ++data.question_path=$question_path \
     data.train_no_dev.in_dir=$dump_norm_dir/$train_set/in_duration/ \
     data.train_no_dev.out_dir=$dump_norm_dir/$train_set/out_duration/ \
     data.dev.in_dir=$dump_norm_dir/$dev_set/in_duration/ \
