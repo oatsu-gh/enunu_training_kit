@@ -1,13 +1,13 @@
 # etk_acoustic_diffusion_schedulefree + early stopping on the dev loss
-# NOTE: requires train_acoustic.py with train.early_stopping (ignored otherwise)
+# NOTE: requires nnsvs dev 380d104 or later (ignored by older nnsvs)
 defaults:
   - etk_acoustic_diffusion_schedulefree
   - _self_
 
 early_stopping:
   # epochs without dev loss improvement before stopping; null / 0 disables.
-  # TODO: provisional value; revise after the estimate on the nnsvs side
-  patience: 50
+  # From nnsvs dev-48k-llsm (best at epoch 43, longest plateau before a new best: 10)
+  patience: 30
   # only an improvement larger than this counts
   min_delta: 0.0
   # overwrite latest.pth with best_loss.pth at the end
