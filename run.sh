@@ -31,6 +31,18 @@ NNSVS_COMMON_ROOT=./nnsvs_scripts # original: $NNSVS_ROOT/recipes/_common/spsvs
 
 eval $(parse_yaml $CONFIG_PATH "")
 
+# feature_type: llsm overrides the acoustic / synthesis / vocoder settings with llsm_*
+if [ "${feature_type:-world}" = llsm ]; then
+    for key in acoustic_features acoustic_model acoustic_train acoustic_data synthesis \
+        vocoder_model vocoder_data vocoder_discriminator vocoder_train; do
+        llsm_key=llsm_$key
+        printf -v "$key" "%s" "${!llsm_key}"
+    done
+elif [ "${feature_type:-world}" != world ]; then
+    echo "ERROR: feature_type must be world or llsm (got: $feature_type)"
+    exit 1
+fi
+
 train_set="train_no_dev"
 dev_set="dev"
 eval_set="eval"

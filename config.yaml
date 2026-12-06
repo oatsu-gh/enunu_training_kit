@@ -53,6 +53,12 @@ vowel_duration_check: middle
 #                FEATURE EXTRACTION SETTING               #
 ###########################################################
 
+# Acoustic feature type: world or llsm
+# - world: WORLD features + uSFGAN vocoder (the settings below)
+# - llsm: LLSM features (pyllsm2) + Wavehax vocoder (the llsm_* settings in this file
+#   override acoustic_features, acoustic_{model,train,data}, synthesis and vocoder_*)
+feature_type: world
+
 timelag_features: defaults
 duration_features: defaults
 acoustic_features: nnsvs_contrib_static_only
@@ -81,6 +87,8 @@ duration_model: etk_duration_vp_mdn
 duration_train: etk_duration_schedulefree_earlystop
 duration_data: etk_duration
 
+# NOTE: early stopping is not used for diffusion models (the dev loss correlates
+# weakly with the quality). For non-diffusion models, use etk_acoustic_schedulefree_earlystop.
 acoustic_model: etk_acoustic_nnsvs_world_multi_ar_f0_diff_mgcbap
 acoustic_train: etk_acoustic_diffusion_schedulefree
 acoustic_data: etk_acoustic_world_diffusion
@@ -92,6 +100,9 @@ nucleus_timing_train: etk_nucleus_timing_earlystop
 nucleus_timing_data: etk_nucleus_timing
 # true: predict consonant durations instead of log durations (old behavior)
 nucleus_timing_linear_consonant: false
+# Recording offset correction of the timing targets:
+# song (per song, default), utt (per segment; nnsvs default) or none
+nucleus_timing_offset_correction: song
 
 postfilter_model: postfilter_bap
 postfilter_train: bap
@@ -151,3 +162,22 @@ pretrained_vocoder_checkpoint:
 # This doesn't have any effect on training
 # Example: E:/GitHub/enunu_training_kit/train/exp/Kodoku_ETK_test_0826/nnsvs_world_parallel_hn_usfgan_sr48k/checkpoint-600000steps.pkl
 vocoder_eval_checkpoint:
+
+###########################################################
+#                LLSM SETTING (feature_type: llsm)        #
+###########################################################
+# Requires pyllsm2 (GPL-3) and wavehax. The post-filter (stages 7-8) is not supported.
+# 233-dim src with PSDRES fluctuation statistics (psdres_stats).
+# Without psdres_stats: nnsvs_contrib_llsm_48k / etk_acoustic_nnsvs_llsm_multi_ar_f0 /
+# etk_llsm_wavehax_sr48k
+llsm_acoustic_features: nnsvs_contrib_llsm_48k_psdres_stats
+llsm_acoustic_model: etk_acoustic_nnsvs_llsm_psdres_stats_multi_ar_f0
+llsm_acoustic_train: etk_acoustic_schedulefree_earlystop
+llsm_acoustic_data: etk_acoustic_llsm
+# llsm_gv_wavehax: Wavehax vocoder (stage 11), llsm_gv: libllsm2 synthesis
+llsm_synthesis: llsm_gv_wavehax
+# NOTE: conf/train_wavehax/generator/${llsm_vocoder_model}.yaml must exist.
+llsm_vocoder_model: etk_llsm_psdres_stats_wavehax_sr48k
+llsm_vocoder_data: etk_llsm_sr48k
+llsm_vocoder_discriminator: etk_univnet
+llsm_vocoder_train: etk_wavehax_sr48k

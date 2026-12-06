@@ -19,12 +19,23 @@ fi
 
 if [ -z "${vocoder_eval_checkpoint}" ]; then
     if [ ! -z "${vocoder_model}" ]; then
-        vocoder_eval_checkpoint="$(ls -dt "${expdir}/${vocoder_model}"/*.pkl | head -1 || true)"
+        vocoder_eval_checkpoint="$(ls -dt "${expdir}/${vocoder_model}"/*.pkl 2>/dev/null | head -1 || true)"
     fi
+fi
+# upstream wavehax saves checkpoints under checkpoints/
+if [ -z "${vocoder_eval_checkpoint}" ] && [ ! -z "${vocoder_model}" ]; then
+    vocoder_eval_checkpoint="$(ls -dt "${expdir}/${vocoder_model}"/checkpoints/*.pkl 2>/dev/null | head -1 || true)"
+fi
+
+# Default vocoder without a neural vocoder checkpoint
+if [[ ${acoustic_features} == *"llsm"* ]]; then
+    default_vocoder=llsm
+else
+    default_vocoder=world
 fi
 
 if [ -z "${vocoder_eval_checkpoint}" ]; then
-    dst_name=synthesis_${timelag_model}_${duration_model}_${acoustic_model}_world
+    dst_name=synthesis_${timelag_model}_${duration_model}_${acoustic_model}_${default_vocoder}
 else
     if [ ! -z "${vocoder_model}" ]; then
         dst_name=synthesis_${timelag_model}_${duration_model}_${acoustic_model}_${vocoder_model}

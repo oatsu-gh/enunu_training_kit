@@ -1,0 +1,24 @@
+sample_rate: 48000
+frame_period: 5
+qst: path/to/qst.hed
+log_f0_conditioning: true
+# LLSM features are synthesized by libllsm2 (pyllsm2); no neural vocoder needed
+feature_type: llsm
+use_world_codec: false
+# Use ground truth duration or not
+# if true, time-lag and duration models will not be used.
+ground_truth_duration: false
+# GV is applied to the hmc stream only
+post_filter_type: gv
+vocoder_type: llsm
+# Smoothing is applied to the hmc and lf0 streams only
+trajectory_smoothing: true
+trajectory_smoothing_cutoff: 50
+trajectory_smoothing_cutoff_f0: 20
+vuv_threshold: 0.3
+pre_f0_shift_in_cent: 0
+post_f0_shift_in_cent: 0
+vibrato_scale: 1.0
+force_fix_vuv: false
+subphone_features: coarse_coding
+relative_f0: false

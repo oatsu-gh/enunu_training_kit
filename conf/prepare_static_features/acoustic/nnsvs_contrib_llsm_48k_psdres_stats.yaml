@@ -1,0 +1,59 @@
+enabled: true
+question_path:
+wav_dir: data/acoustic/wav
+label_dir: data/acoustic/label_phone_align
+
+sample_rate: 48000
+
+# LLSM (libllsm2) features: [hmc (60), lf0 (1), vuv (1), src (215)].
+# Requires the optional dependency pyllsm2 (GPL-3): pip install nnsvs[llsm]
+# Fixed LLSM settings (nfft, mcep orders, phase harmonics, ...) are in nnsvs/llsm.py.
+feature_type: llsm
+
+# Append PSDRES fluctuation statistics (18 dims) to src (215 -> 233). The synthesis
+# adds a fluctuation sampled from them to the predicted PSDRES (see nnsvs/llsm.py).
+# Set the model's stream_sizes / out_dim accordingly.
+psdres_stats: true
+
+# Resample type
+res_type: scipy
+
+subphone_features: coarse_coding
+
+# If specified, use the values for F0 estimation.
+# Or, these are calculated from min/max notes in the musical score.
+f0_floor: null
+f0_ceil: null
+
+# (1) harvest (2) dio (3) parselmouth
+# NOTE: the F0 is refined by LLSM analysis (f0_refine = 1)
+f0_extractor: harvest
+
+frame_period: 5 # ms
+
+# Not used for llsm (kept for compatibility with recipe scripts)
+use_world_codec: false
+
+# No dynamic features for llsm
+num_windows: 1
+dynamic_features_flags: [False, False, False, False]
+
+# relative f0 modeling is not supported for llsm
+relative_f0: false
+
+# Vibrato modeling is not supported for llsm
+vibrato_mode: none
+
+# Smoothing of the hmc stream (phase/noise streams are never smoothed)
+trajectory_smoothing: false
+trajectory_smoothing_cutoff: 50
+
+# Special handling for F0 smoothing
+trajectory_smoothing_f0: true
+trajectory_smoothing_cutoff_f0: 20
+
+# Correct V/UV based on the musical score (applied before LLSM analysis).
+correct_vuv: true
+
+# Correct F0 based on the musical score (applied before LLSM analysis).
+correct_f0: false

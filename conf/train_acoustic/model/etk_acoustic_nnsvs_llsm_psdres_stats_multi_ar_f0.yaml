@@ -1,0 +1,136 @@
+# ETK (jp_etk_002.hed) LLSM version of acoustic_nnsvs_world_multi_ar_f0.yaml (see nnsvs/llsm.py).
+# Streams: (hmc, lf0, vuv, src) = (60, 1, 1, 233), no dynamic features.
+# src = rd (1) + phase (126) + psd (40) + psdres (16) + eenv (32) + psdres_stats (18).
+# For acoustic_features: nnsvs_contrib_llsm_48k_psdres_stats.
+# The src stream is predicted by `bap_model`. Unlike WORLD's 5-dim BAP, it is
+# 233-dim and contains harmonic phase, so it gets the same capacity as mgc_model.
+# See etk_acoustic_nnsvs_world_multi_ar_f0.yaml for notes on hed-specific parameters.
+
+# (hmc, lf0, vuv, src)
+stream_sizes: [60, 1, 1, 233]
+has_dynamic_features: [false, false, false, false]
+num_windows: 1
+stream_weights:
+
+netG:
+  _target_: nnsvs.acoustic_models.MultistreamSeparateF0ParametricModel
+  # The number of total input phonetic/musical context features.
+  in_dim: 282 # NOTE: adjusted to the hed file by utils/model_dim_overrides.py
+  out_dim: 295
+
+  # Must be set as the same as the above stream_sizes (sorry for the dup. of the same parameter)
+  stream_sizes: [60, 1, 1, 233]
+  # This is an imporant parameter to control the modeling capability of
+  # autoregressive models. Don't change this unless if you are sure what you do.
+  # The reduction factor of 4 was chosen empirecally.
+  reduction_factor: 4
+
+  # You MUST set in_rest_idx, in_lf0_idx and out_lf0_idx correctly
+  # otherwise the model does't work at all.
+  # Please configure your hed file so that in_rest_idx to be zero. i.e.,
+  # put the sil-or-not phonetic context on the first item of your hed file.
+  in_rest_idx: 0 # NOTE: need to be changed for each hed file
+  in_lf0_idx: 264 # NOTE: adjusted to the hed file by utils/model_dim_overrides.py
+  out_lf0_idx: 60
+
+  # Please leave the following parameters unspecified if you want to
+  # find the corresponding values automatically from in/out scalers.
+  in_lf0_min: null
+  in_lf0_max: null
+  out_lf0_mean: null
+  out_lf0_scale: null
+
+  # A separate model for modeling continuous log-F0
+  lf0_model:
+    _target_: nnsvs.acoustic_models.BiLSTMResF0NonAttentiveDecoder
+    # in_dim must be equal to netG.in_dim
+    in_dim: 282 # NOTE: adjusted to the hed file by utils/model_dim_overrides.py
+    # out_dim must be equal to the dimension of log-F0
+    out_dim: 1
+    in_ph_start_idx: null # computed from the hed file (data.question_path)
+    in_ph_end_idx: null # computed from the hed file (data.question_path)
+    # set to null to disable phoneme embedding
+    embed_dim: 256
+    ff_hidden_dim: 256
+    conv_hidden_dim: 128
+    lstm_hidden_dim: 64
+    num_lstm_layers: 2
+    decoder_layers: 1
+    decoder_hidden_dim: 256
+    prenet_layers: 0
+    prenet_hidden_dim: 16
+    prenet_dropout: 0.5
+    scaled_tanh: true
+    zoneout: 0.0
+    # This must be the same as netG.reduction_factor. Don't change
+    reduction_factor: 4
+    downsample_by_conv: true
+    # This must be the same as netG.in_lf0_idx
+    in_lf0_idx: 264 # NOTE: adjusted to the hed file by utils/model_dim_overrides.py
+    # This must be 0. Don't change
+    out_lf0_idx: 0
+    # OK to leave unspecified
+    in_lf0_min: null
+    in_lf0_max: null
+    out_lf0_mean: null
+    out_lf0_scale: null
+
+  # Shared encoder
+  encoder:
+    _target_: nnsvs.model.LSTMEncoder
+    # in_dim must be equal to netG.in_dim
+    in_dim: 282 # NOTE: adjusted to the hed file by utils/model_dim_overrides.py
+    in_ph_start_idx: null # computed from the hed file (data.question_path)
+    in_ph_end_idx: null # computed from the hed file (data.question_path)
+    embed_dim: 256
+    hidden_dim: 512
+    out_dim: 1024
+    num_layers: 3
+    dropout: 0.0
+    bidirectional: true
+    init_type: "kaiming_normal"
+
+  # Decoders for the rest of streams
+  mgc_model:
+    _target_: nnsvs.model.FFConvLSTM
+    # This must be equal to netG.encoder.out_dim + 2
+    in_dim: 1026
+    ff_hidden_dim: 1024
+    conv_hidden_dim: 512
+    lstm_hidden_dim: 256
+    num_lstm_layers: 2
+    bidirectional: true
+    # This must be equal to dimension of hmc
+    out_dim: 60
+    dropout: 0.1
+
+  vuv_model:
+    _target_: nnsvs.model.FFConvLSTM
+    # This must be equal to netG.encoder.out_dim + 2
+    in_dim: 1026
+    ff_hidden_dim: 256
+    conv_hidden_dim: 128
+    lstm_hidden_dim: 64
+    num_lstm_layers: 2
+    bidirectional: true
+    # This must be equal to dimension of VUV
+    out_dim: 1
+    dropout: 0.1
+
+  # Predicts the src stream (same capacity as mgc_model)
+  bap_model:
+    _target_: nnsvs.model.FFConvLSTM
+    # This must be equal to netG.encoder.out_dim + 2
+    in_dim: 1026
+    ff_hidden_dim: 1024
+    conv_hidden_dim: 512
+    lstm_hidden_dim: 256
+    num_lstm_layers: 2
+    bidirectional: true
+    # This must be equal to dimension of src
+    out_dim: 233
+    dropout: 0.1
+
+  # Deprecated
+  vib_model: null
+  vib_flags_model: null

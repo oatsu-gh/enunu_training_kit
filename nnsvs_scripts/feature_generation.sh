@@ -47,6 +47,10 @@ for inout in "in" "out"; do
         else
             ext=""
         fi
+        # LLSM: floor the std of near-constant (phase) dims
+        if [[ $inout = "out" && $typ = "acoustic" && ${acoustic_features} == *"llsm"* ]]; then
+            ext="$ext min_std=1e-3"
+        fi
         find $dump_org_dir/$train_set/${inout}_${typ} -name "*feats.npy" >train_list.txt
         scaler_path=$dump_org_dir/${inout}_${typ}_scaler.joblib
         xrun $PYTHON_EXE -m nnsvs.bin.fit_scaler \

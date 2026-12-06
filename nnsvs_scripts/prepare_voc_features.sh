@@ -32,6 +32,8 @@ fi
 # TODO: should be documnented
 if [[ ${acoustic_features} == *"melf0"* ]]; then
     feature_type="melf0"
+elif [[ ${acoustic_features} == *"llsm"* ]]; then
+    feature_type="llsm"
 else
     feature_type="world"
 fi
@@ -41,7 +43,10 @@ local_config_path=conf/prepare_static_features/acoustic/${acoustic_features}.yam
 # enunu_training_kit 環境では NNSVS_ROOT が存在しないのでlocalのみ使用する。
 # global_config_path=$NNSVS_ROOT/nnsvs/bin/conf/prepare_static_features/acoustic/${acoustic_features}.yaml
 global_config_path=$local_config_path
-if [ -e $local_config_path ]; then
+if [ $feature_type == "llsm" ]; then
+    # NOTE: llsm stream sizes are fixed (nnsvs.util.get_llsm_stream_info)
+    :
+elif [ -e $local_config_path ]; then
     mgc_order=$(grep mgc_order $local_config_path | awk '{print $2}')
     use_mcep_aperiodicity=$(grep use_mcep_aperiodicity $local_config_path | awk '{print $2}')
     mcep_aperiodicity_order=$(grep mcep_aperiodicity_order $local_config_path | awk '{print $2}')

@@ -107,10 +107,15 @@ fi
 if [ ${stage} -le 11 ] && [ ${stop_stage} -ge 11 ]; then
     echo "============================================================="
     echo "#                                                           #"
-    echo "#   stage 11: TRAIN uSFGAN vocoder                          #"
+    echo "#   stage 11: TRAIN uSFGAN / Wavehax vocoder                #"
     echo "#                                                           #"
     echo "============================================================="
-    . $NNSVS_COMMON_ROOT/train_usfgan.sh
+    # Wavehax if the generator config name contains "wavehax" (e.g. llsm), uSFGAN otherwise
+    if [[ ${vocoder_model} == *"wavehax"* ]]; then
+        . $NNSVS_COMMON_ROOT/train_wavehax.sh
+    else
+        . $NNSVS_COMMON_ROOT/train_usfgan.sh
+    fi
 fi
 
 if [ ${stage} -le 12 ] && [ ${stop_stage} -ge 12 ]; then
@@ -131,6 +136,15 @@ if [ ${stage} -le 13 ] && [ ${stop_stage} -ge 13 ]; then
     . $NNSVS_COMMON_ROOT/train_sifigan.sh
 fi
 
+if [ ${stage} -le 14 ] && [ ${stop_stage} -ge 14 ]; then
+    echo "============================================================="
+    echo "#                                                           #"
+    echo "#   stage 14: TRAIN Wavehax vocoder                         #"
+    echo "#                                                           #"
+    echo "============================================================="
+    . $NNSVS_COMMON_ROOT/train_wavehax.sh
+fi
+
 if [ ${stage} -le 99 ] && [ ${stop_stage} -ge 99 ]; then
     echo "========================================="
     echo "#                                       #"
@@ -140,14 +154,22 @@ if [ ${stage} -le 99 ] && [ ${stop_stage} -ge 99 ]; then
     # PWG
     if [[ -z "${vocoder_eval_checkpoint}" && -f ${expdir}/${vocoder_model}/config.yml ]]; then
         vocoder_eval_checkpoint="$(ls -dt "$expdir/$vocoder_model"/*.pkl | head -1 || true)"
-    # uSFGAN
+    # uSFGAN / Wavehax
     elif [[ -z "${vocoder_eval_checkpoint}" && -f ${expdir}/${vocoder_model}/config.yaml ]]; then
-        vocoder_eval_checkpoint="$(ls -dt "$expdir/$vocoder_model"/*.pkl | head -1 || true)"
+        vocoder_eval_checkpoint="$(ls -dt "$expdir/$vocoder_model"/*.pkl 2>/dev/null | head -1 || true)"
+        # upstream wavehax saves checkpoints under checkpoints/
+        if [ -z "${vocoder_eval_checkpoint}" ]; then
+            vocoder_eval_checkpoint="$(ls -dt "$expdir/$vocoder_model"/checkpoints/*.pkl 2>/dev/null | head -1 || true)"
+        fi
     fi
     # Determine the directory name of a packed model
     if [ -e "$vocoder_eval_checkpoint" ]; then
         # PWG's expdir or packed model's dir
         voc_dir=$(dirname $vocoder_eval_checkpoint)
+        # upstream wavehax: config.yaml is one level up from checkpoints/
+        if [ "$(basename $voc_dir)" = "checkpoints" ]; then
+            voc_dir=$(dirname $voc_dir)
+        fi
         # PWG's expdir
         if [ -e ${voc_dir}/config.yml ]; then
             voc_config=${voc_dir}/config.yml
@@ -174,6 +196,8 @@ if [ ${stage} -le 99 ] && [ ${stop_stage} -ge 99 ]; then
 
     if [[ ${acoustic_features} == *"melf0"* ]]; then
         feature_type="melf0"
+    elif [[ ${acoustic_features} == *"llsm"* ]]; then
+        feature_type="llsm"
     else
         feature_type="world"
     fi
