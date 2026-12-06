@@ -25,7 +25,7 @@ def pip_uninstall_torch(python_exe: str) -> None:
     subprocess.run(args, check=True)
 
 
-def pip_install_upgrade_requirements(python_exe: str, requirements_txt: str) -> None:
+def pip_install_upgrade_requirements(python_exe: str, pyproject_toml: str) -> None:
     """
     pythonのパッケージを更新する
     NOTE: uv を使って高速に実施できると嬉しい。
@@ -44,7 +44,7 @@ def pip_install_upgrade_requirements(python_exe: str, requirements_txt: str) -> 
     ]
     subprocess.run(args, check=True)
 
-    # requirements.txt に記載されているパッケージを更新
+    # pyproject.toml の dependencies を更新
     args = [
         python_exe,
         '-m',
@@ -54,7 +54,7 @@ def pip_install_upgrade_requirements(python_exe: str, requirements_txt: str) -> 
         '--upgrade',
         '--no-build-isolation',
         '-r',
-        str(requirements_txt),
+        str(pyproject_toml),
         '--link-mode=copy',
     ]
     subprocess.run(args, check=True)
@@ -101,7 +101,7 @@ def main(python_dir: Path = Path(PYTHON_DIR)) -> None:
     python_dir = script_dir / python_dir
     dist_dir = script_dir / '_dist' / f'etk-{version}'
     python_exe = python_dir / 'python.exe'
-    requirements_txt = script_dir / 'requirements.txt'
+    pyproject_toml = script_dir / 'pyproject.toml'
 
     # 配布用フォルダを作成
     if dist_dir.exists():
@@ -112,7 +112,7 @@ def main(python_dir: Path = Path(PYTHON_DIR)) -> None:
     print('Upgrading packages...')
     pip_install_upgrade_requirements(
         str(python_exe),
-        str(requirements_txt),
+        str(pyproject_toml),
     )
 
     # root/python の PyTorchをアンインストール
@@ -169,7 +169,6 @@ def main(python_dir: Path = Path(PYTHON_DIR)) -> None:
         'preprocess_data.py',
         'pyproject.toml',
         'README.md',
-        'requirements.txt',
         'run.sh',
     ]
     for file_name in tqdm(necessary_files_to_copy):
