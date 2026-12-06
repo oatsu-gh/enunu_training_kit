@@ -4,7 +4,6 @@ train_max_steps: 300000 # Number training steps. (default=300000, recommend: 200
 save_interval_steps: 10000 # Interval steps to save checkpoint.
 eval_interval_steps: 1000 # Interval steps to evaluate the network.
 log_interval_steps: 1000 # Interval steps to record the training log.
-resume: 143471 # Epoch to resume training.
 
 # Loss balancing coefficients.
 lambda_stft: 45.0
