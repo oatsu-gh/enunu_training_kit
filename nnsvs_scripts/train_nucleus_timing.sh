@@ -5,10 +5,24 @@
 
 nucleus_timing_model=${nucleus_timing_model:-etk_nucleus_timing_vp_laplace}
 
-# stage 0 outputs (data/acoustic/label_phone_{score,align}, data/list) are used
+# Recording offset correction: song (per song, ETK default), utt (per segment, nnsvs) or none
+case ${nucleus_timing_offset_correction:-song} in
+song)
+    # labels corrected per song from data/full_{score,align}_round_seg (stage 0 outputs)
+    xrun $PYTHON_EXE utils/nucleus_timing_song_offset.py --data_dir $out_dir --out_dir $out_dir/nucleus_timing
+    offset_args="--label_dir $out_dir/nucleus_timing --no_offset_correction"
+    ;;
+utt) offset_args="--label_dir $out_dir/acoustic" ;;
+none) offset_args="--label_dir $out_dir/acoustic --no_offset_correction" ;;
+*)
+    echo "ERROR: nucleus_timing_offset_correction must be song, utt or none"
+    exit 1
+    ;;
+esac
+
 xrun $PYTHON_EXE -m nnsvs.bin.prepare_nucleus_timing \
     --question_path $question_path --dump_dir $dumpdir/$spk \
-    --data_dir $out_dir/nucleus_timing \
+    --list_dir $out_dir/list --data_dir $out_dir/nucleus_timing $offset_args \
     $([ "${nucleus_timing_linear_consonant:-false}" = true ] && echo --linear_consonant)
 
 # model input dim depends on the hed file
