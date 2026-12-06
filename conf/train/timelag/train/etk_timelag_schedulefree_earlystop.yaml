@@ -3,6 +3,9 @@ defaults:
   - etk_timelag_schedulefree
   - _self_
 
+# upper bound; training usually ends by early stopping
+nepochs: 1000
+
 early_stopping:
   # epochs without dev loss improvement before stopping; null / 0 disables.
   patience: 150

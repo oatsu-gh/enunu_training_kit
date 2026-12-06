@@ -10,30 +10,46 @@ KIT_ROOT = Path(__file__).resolve().parents[1]
 CONFIG = yaml.safe_load((KIT_ROOT / 'config.yaml').read_text(encoding='utf-8'))
 
 
+def _compose(module: str, conf_dir: str, overrides: list[str]):  # noqa: ANN202
+    search = (KIT_ROOT / 'conf' / conf_dir).as_uri()
+    with initialize_config_module(module, version_base=None):
+        return compose('config', overrides=[f'hydra.searchpath=[{search}]', *overrides])
+
+
 @pytest.mark.parametrize(
-    ('module', 'conf_dir', 'key', 'patience'),
+    ('module', 'conf_dir', 'key'),
     [
-        ('nnsvs.bin.conf.train', 'train/timelag', 'timelag', 150),
-        ('nnsvs.bin.conf.train', 'train/duration', 'duration', 150),
-        ('nnsvs.bin.conf.train', 'train/nucleus_timing', 'nucleus_timing', 150),
-        ('nnsvs.bin.conf.train_acoustic', 'train_acoustic', 'acoustic', None),
+        ('nnsvs.bin.conf.train', 'train/timelag', 'timelag'),
+        ('nnsvs.bin.conf.train', 'train/duration', 'duration'),
+        ('nnsvs.bin.conf.train', 'train/nucleus_timing', 'nucleus_timing'),
     ],
 )
-def test_default_train_config(module: str, conf_dir: str, key: str, patience: int | None) -> None:
-    search = (KIT_ROOT / 'conf' / conf_dir).as_uri()
-    overrides = [f'hydra.searchpath=[{search}]', f'train={CONFIG[f"{key}_train"]}']
+def test_default_timing_train_config(module: str, conf_dir: str, key: str) -> None:
+    overrides = [f'train={CONFIG[f"{key}_train"]}']
     if key == 'nucleus_timing':
         overrides += [
             f'model={CONFIG["nucleus_timing_model"]}',
             f'data={CONFIG["nucleus_timing_data"]}',
         ]
-    with initialize_config_module(module, version_base=None):
-        config = compose('config', overrides=overrides)
-    es = config.train.early_stopping
-    assert es.patience > 0
-    if patience is not None:
-        assert es.patience == patience
+    config = _compose(module, conf_dir, overrides)
+    assert config.train.early_stopping.patience == 150
+    assert config.train.nepochs == 1000
     if key == 'nucleus_timing':
         assert config.train.feats_criterion == 'laplace'
         assert config.train.optim.optimizer.name == 'Adam'
         assert config.model.netG.out_dim == 2
+
+
+def test_acoustic_train_config() -> None:
+    # diffusion (既定): early stopping なし、非 diffusion (llsm など): patience 30
+    config = _compose(
+        'nnsvs.bin.conf.train_acoustic', 'train_acoustic', [f'train={CONFIG["acoustic_train"]}']
+    )
+    assert 'diff' in CONFIG['acoustic_model']
+    assert not config.train.get('early_stopping')
+    config = _compose(
+        'nnsvs.bin.conf.train_acoustic',
+        'train_acoustic',
+        ['train=etk_acoustic_schedulefree_earlystop'],
+    )
+    assert config.train.early_stopping.patience == 30

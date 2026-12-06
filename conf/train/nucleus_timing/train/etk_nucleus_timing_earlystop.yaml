@@ -3,6 +3,9 @@ defaults:
   - etk_nucleus_timing
   - _self_
 
+# upper bound; training usually ends by early stopping
+nepochs: 1000
+
 early_stopping:
   # epochs without dev loss improvement before stopping; null / 0 disables.
   # Make it larger than the step_size of StepLR (lr drops can bring late improvements)

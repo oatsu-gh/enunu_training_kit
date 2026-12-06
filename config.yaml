@@ -82,7 +82,7 @@ duration_train: etk_duration_schedulefree_earlystop
 duration_data: etk_duration
 
 acoustic_model: etk_acoustic_nnsvs_world_multi_ar_f0_diff_mgcbap
-acoustic_train: etk_acoustic_diffusion_schedulefree_earlystop
+acoustic_train: etk_acoustic_diffusion_schedulefree
 acoustic_data: etk_acoustic_world_diffusion
 
 # Nucleus timing model (stage 5; replaces timelag + duration, conf/train/nucleus_timing/)

@@ -1,8 +1,13 @@
-# etk_acoustic_diffusion_schedulefree + early stopping on the dev loss
-# NOTE: requires nnsvs dev 380d104 or later (ignored by older nnsvs)
+# etk_acoustic_schedulefree + early stopping on the dev loss
+# For non-diffusion models (e.g. llsm). Diffusion models should not use early stopping
+# because their dev loss correlates weakly with the quality.
 defaults:
-  - etk_acoustic_diffusion_schedulefree
+  - etk_acoustic_schedulefree
   - _self_
+
+# upper bound; training usually ends by early stopping
+nepochs: 1000
+checkpoint_epoch_interval: 50
 
 early_stopping:
   # epochs without dev loss improvement before stopping; null / 0 disables.
