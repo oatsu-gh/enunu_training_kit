@@ -57,7 +57,7 @@ def _label(
     out = []
     for i, line in enumerate(lines):
         end = line[2] if len(line) == 3 else lines[i + 1][0]
-        out.append(f'{round(line[0] * SEC)} {round(end * SEC)} {line[1]}@xx-{i}')
+        out.append(f'{round(float(line[0]) * SEC)} {round(float(end) * SEC)} {line[1]}@xx-{i}')
     return '\n'.join(out) + '\n'
 
 

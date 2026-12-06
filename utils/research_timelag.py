@@ -34,8 +34,8 @@ def timelag_and_duration_difference(
     """
     時刻差分を計算して返す
     """
-    lab_align = utaupy.hts.load(path_lab_align).as_mono()
-    lab_score = utaupy.hts.load(path_lab_score).as_mono()
+    lab_align = utaupy.hts.load(str(path_lab_align)).as_mono()
+    lab_score = utaupy.hts.load(str(path_lab_score)).as_mono()
 
     lines = []
     songname = basename(path_lab_align)
