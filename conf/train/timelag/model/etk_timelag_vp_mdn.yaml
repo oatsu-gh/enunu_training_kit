@@ -4,7 +4,7 @@ stream_weights: [1]
 
 netG:
   _target_: nnsvs.model.VariancePredictor
-  in_dim: 278
+  in_dim: 278 # NOTE: adjusted to the dump by utils/model_dim_overrides.py
   out_dim: 1
   hidden_dim: 256
   num_layers: 2

@@ -23,8 +23,12 @@ else
     post_args=""
 fi
 
+# Adjust hed-dependent model dims (in_dim, in_lf0_idx) to the dump and the hed file
+dim_args=$($PYTHON_EXE utils/model_dim_overrides.py conf/train_acoustic/model/${acoustic_model}.yaml \
+    $dump_norm_dir/$train_set/in_acoustic --question_path $question_path)
+
 xrun $PYTHON_EXE -m nnsvs.bin.train_acoustic $ext $hydra_opt \
-    model=$acoustic_model train=$acoustic_train data=$acoustic_data \
+    model=$acoustic_model train=$acoustic_train data=$acoustic_data $dim_args \
     ++data.question_path=$question_path \
     data.train_no_dev.in_dir=$dump_norm_dir/$train_set/in_acoustic/ \
     data.train_no_dev.out_dir=$dump_norm_dir/$train_set/out_acoustic/ \

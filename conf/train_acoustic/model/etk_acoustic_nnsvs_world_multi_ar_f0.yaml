@@ -30,7 +30,7 @@ stream_weights:
 netG:
   _target_: nnsvs.acoustic_models.MultistreamSeparateF0ParametricModel
   # The number of total input phonetic/musical context features.
-  in_dim: 258 # NOTE: need to be changed for each hed file (hed_dim + 4)
+  in_dim: 282 # NOTE: adjusted to the hed file by utils/model_dim_overrides.py
   out_dim: 67
 
   # Must be set as the same as the above stream_sizes (sorry for the dup. of the same parameter)
@@ -45,7 +45,7 @@ netG:
   # Please configure your hed file so that in_rest_idx to be zero. i.e.,
   # put the sil-or-not phonetic context on the first item of your hed file.
   in_rest_idx: 0 # NOTE: need to be changed for each hed file
-  in_lf0_idx: 240 # NOTE: need to be changed for each hed file
+  in_lf0_idx: 264 # NOTE: adjusted to the hed file by utils/model_dim_overrides.py
   out_lf0_idx: 60
 
   # Please leave the following parameters unspecified if you want to
@@ -59,19 +59,19 @@ netG:
   lf0_model:
     _target_: nnsvs.acoustic_models.BiLSTMResF0NonAttentiveDecoder
     # in_dim must be equal to netG.in_dim
-    in_dim: 258 # NOTE: need to be changed for each hed file (hed_dim + 4)
+    in_dim: 282 # NOTE: adjusted to the hed file by utils/model_dim_overrides.py
     # out_dim must be equal to the dimension of log-F0
     out_dim: 1
-    in_ph_start_idx: 53 # NOTE: need to be changed for each hed file
-    in_ph_end_idx: 103 # NOTE: need to be changed for each hed file
+    in_ph_start_idx: null # computed from the hed file (data.question_path)
+    in_ph_end_idx: null # computed from the hed file (data.question_path)
     # set to null to disable phoneme embedding
-    embed_dim: 254
-    ff_hidden_dim: 254
+    embed_dim: 256
+    ff_hidden_dim: 256
     conv_hidden_dim: 128
     lstm_hidden_dim: 64
     num_lstm_layers: 2
     decoder_layers: 1
-    decoder_hidden_dim: 254
+    decoder_hidden_dim: 256
     prenet_layers: 0
     prenet_hidden_dim: 16
     prenet_dropout: 0.5
@@ -81,7 +81,7 @@ netG:
     reduction_factor: 4
     downsample_by_conv: true
     # This must be the same as netG.in_lf0_idx
-    in_lf0_idx: 240 # NOTE: need to be changed for each hed file
+    in_lf0_idx: 264 # NOTE: adjusted to the hed file by utils/model_dim_overrides.py
     # This must be 0. Don't change
     out_lf0_idx: 0
     # OK to leave unspecified
@@ -94,10 +94,10 @@ netG:
   encoder:
     _target_: nnsvs.model.LSTMEncoder
     # in_dim must be equal to netG.in_dim
-    in_dim: 258 # NOTE: need to be changed for each hed file (hed_dim + 4)
-    in_ph_start_idx: 53 # NOTE: need to be changed for each hed file
-    in_ph_end_idx: 103 # NOTE: need to be changed for each hed file
-    embed_dim: 254
+    in_dim: 282 # NOTE: adjusted to the hed file by utils/model_dim_overrides.py
+    in_ph_start_idx: null # computed from the hed file (data.question_path)
+    in_ph_end_idx: null # computed from the hed file (data.question_path)
+    embed_dim: 256
     hidden_dim: 512
     out_dim: 1024
     num_layers: 3
@@ -112,7 +112,7 @@ netG:
     in_dim: 1026
     ff_hidden_dim: 1024
     conv_hidden_dim: 512
-    lstm_hidden_dim: 254
+    lstm_hidden_dim: 256
     num_lstm_layers: 2
     bidirectional: true
     # This must be equal to dimension of MGC
@@ -123,7 +123,7 @@ netG:
     _target_: nnsvs.model.FFConvLSTM
     # This must be equal to netG.encoder.out_dim + 2
     in_dim: 1026
-    ff_hidden_dim: 254
+    ff_hidden_dim: 256
     conv_hidden_dim: 128
     lstm_hidden_dim: 64
     num_lstm_layers: 2
@@ -136,7 +136,7 @@ netG:
     _target_: nnsvs.model.FFConvLSTM
     # This must be equal to netG.encoder.out_dim + 2
     in_dim: 1026
-    ff_hidden_dim: 254
+    ff_hidden_dim: 256
     conv_hidden_dim: 128
     lstm_hidden_dim: 62
     num_lstm_layers: 2
