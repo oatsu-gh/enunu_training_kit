@@ -11,6 +11,7 @@ from . import (  # noqa: F401
     generate_train_list,
     merge_rest_full_score,
     merge_rest_mono_align,
+    refine_label_boundary,
     round_lab,
     segment_lab,
     ust2lab,

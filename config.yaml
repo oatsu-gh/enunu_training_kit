@@ -49,6 +49,24 @@ max_segment_length: 30 # default: 30 [s] この長さよりなるべく短くな
 ## Choices are [strict, middle, lenient]
 vowel_duration_check: middle
 
+## Label boundary refinement before training (requires pyllsm2; default off)
+## Moves vowel <-> unvoiced consonant and pau -> vowel boundaries to the V/UV switch
+## of the llsm HNR. Report: {out_dir}/refine_label_boundary.{json,txt}
+refine_label_boundary:
+  enable: false
+  dry_run: false # true: report only (labels are not changed)
+  threshold: auto # HNR threshold [dB] (auto: one value per DB, fric_eer)
+  search_ms: 200
+  min_ratio: 0.3 # shrunk phoneme >= original length x min_ratio
+  growth_limit: 2.0 # consonant / pau must stay < original length x growth_limit
+  fill_holes: 3 # close unvoiced holes of <= 3 frames
+  pau_vowel_energy_db: 6.0 # pau -> vowel: energy rise at the voicing onset
+  refine_v_pau: false # vowel -> pau (provisional method, under study)
+  f0_floor: 70
+  f0_ceil: 1200
+  num_workers: 4
+  top_n: 20
+
 ###########################################################
 #                FEATURE EXTRACTION SETTING               #
 ###########################################################

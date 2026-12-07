@@ -29,6 +29,7 @@ from stage0 import (
     generate_train_list,
     merge_rest_full_score,
     merge_rest_mono_align,
+    refine_label_boundary,
     round_lab,
     segment_lab,
     ust2lab,
@@ -76,6 +77,10 @@ def main(path_config_yaml: str | Path) -> None:
     # mono_align (labフォルダのファイル) を丸めて mono_align_round に保存する。
     # full_score を丸めて full_score_round に保存する。
     round_lab.main(path_config_yaml)
+
+    # mono_align_round の境界 (母音↔無声子音, pau→母音) を HNR の有声/無声の切替点に寄せる。
+    # 既定 off (config の refine_label_boundary.enable)。元のラベルは mono_align_round_orig。
+    refine_label_boundary.main(path_config_yaml)
 
     # roundとか済ませた full_score をモノラベルにして mono_score として保存する。
     full2mono.main(path_config_yaml)

@@ -33,7 +33,9 @@ def _write_song(db_dir: Path, name: str) -> None:
     (db_dir / f'{name}.lab').write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
     n = int(SR * 2.5)
-    x = (0.3 * np.sin(2 * np.pi * 261.6 * np.arange(n) / SR) * 32767).astype(np.int16)
+    # 弱い雑音: 純音だと llsm の HNR が inf になり閾値を求められない
+    noise = 0.003 * np.random.default_rng(0).standard_normal(n)
+    x = ((0.3 * np.sin(2 * np.pi * 261.6 * np.arange(n) / SR) + noise) * 32767).astype(np.int16)
     with wave.open(str(db_dir / f'{name}.wav'), 'wb') as w:
         w.setnchannels(1)
         w.setsampwidth(2)
@@ -67,3 +69,17 @@ def test_preprocess_data(config_path: Path) -> None:
         assert (data / 'list' / name).read_text().split()
     for sub in ('timelag/label_phone_align', 'duration/label_phone_align', 'acoustic/wav'):
         assert len(list((data / sub).iterdir())) == N_SONGS
+
+
+@pytest.mark.parametrize('dry_run', [True, False])
+def test_refine_label_boundary(config_path: Path, dry_run: bool) -> None:
+    pytest.importorskip('pyllsm2')
+    config = yaml.safe_load(config_path.read_text(encoding='utf-8'))
+    config['refine_label_boundary'] = {'enable': True, 'dry_run': dry_run, 'num_workers': 1}
+    config_path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding='utf-8')
+    preprocess_data.main(config_path)
+    data = config_path.parent / 'data'
+    rep = (data / 'refine_label_boundary.txt').read_text(encoding='utf-8')
+    assert 'threshold' in rep
+    assert (data / 'mono_align_round_orig').exists() != dry_run
+    assert len((data / 'list' / 'utt_list.txt').read_text().split()) == N_SONGS
