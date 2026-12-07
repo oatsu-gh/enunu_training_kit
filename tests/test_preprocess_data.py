@@ -1,5 +1,6 @@
 """Stage 0 (preprocess_data.py) の smoke test。小さな歌唱 DB を作って全工程を通す。"""
 
+import json
 import wave
 from pathlib import Path
 
@@ -71,15 +72,19 @@ def test_preprocess_data(config_path: Path) -> None:
         assert len(list((data / sub).iterdir())) == N_SONGS
 
 
-@pytest.mark.parametrize('dry_run', [True, False])
-def test_refine_label_boundary(config_path: Path, dry_run: bool) -> None:
+@pytest.mark.parametrize(('enable', 'dry_run'), [(True, True), (True, False), (False, False)])
+def test_refine_label_boundary(config_path: Path, enable: bool, dry_run: bool) -> None:
     pytest.importorskip('pyllsm2')
     config = yaml.safe_load(config_path.read_text(encoding='utf-8'))
-    config['refine_label_boundary'] = {'enable': True, 'dry_run': dry_run, 'num_workers': 1}
+    assert config['refine_label_boundary']['enable']  # 既定 on
+    config['refine_label_boundary'] |= {'enable': enable, 'dry_run': dry_run, 'num_workers': 1}
     config_path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding='utf-8')
     preprocess_data.main(config_path)
     data = config_path.parent / 'data'
-    rep = (data / 'refine_label_boundary.txt').read_text(encoding='utf-8')
-    assert 'threshold' in rep
-    assert (data / 'mono_align_round_orig').exists() != dry_run
+    assert (data / 'refine_label_boundary.txt').exists() == enable
+    assert (data / 'mono_align_round_orig').exists() == (enable and not dry_run)
     assert len((data / 'list' / 'utt_list.txt').read_text().split()) == N_SONGS
+    if enable:  # stage 1 (llsm) が読む fit
+        fit = json.loads((data / 'llsm_fit.json').read_text(encoding='utf-8'))
+        assert fit['source'] == 'nnsvs.label_refine'
+        assert len(fit['f0_range_margin']) == 2

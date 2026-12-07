@@ -23,12 +23,17 @@ if [[ ${acoustic_features} == *"llsm"* ]]; then
     else
         ext=""
     fi
-    xrun $PYTHON_EXE -m nnsvs.bin.fit_llsm_vuv $ext \
-        utt_list=data/list/$train_set.list out_dir=$dump_org_dir/$train_set/ \
-        question_path=$question_path \
-        timelag=$timelag_features duration=$duration_features acoustic=$acoustic_features \
-        acoustic.sample_rate=$sample_rate \
-        ${llsm_fit_arg}
+    if [ -f $out_dir/llsm_fit.json ]; then
+        # fitted once in stage 0 (refine_label_boundary, before the label refinement)
+        xrun cp $out_dir/llsm_fit.json $dump_org_dir/llsm_fit.json
+    else
+        xrun $PYTHON_EXE -m nnsvs.bin.fit_llsm_vuv $ext \
+            utt_list=data/list/$train_set.list out_dir=$dump_org_dir/$train_set/ \
+            question_path=$question_path \
+            timelag=$timelag_features duration=$duration_features acoustic=$acoustic_features \
+            acoustic.sample_rate=$sample_rate \
+            ${llsm_fit_arg}
+    fi
 fi
 
 for s in ${datasets[@]};

@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 oatsu
 """
-学習前のラベル境界補正 (nnsvs.label_refine)。
+学習前のラベル境界補正 (nnsvs.label_refine) と、llsm の V/UV 閾値・F0 margin の fit。
 
 母音→無声子音、無声子音→母音、pau→母音 の境界を llsm の HNR の有声/無声の切替点に寄せる。
 {out_dir}/mono_align_round/*.lab を上書きし、元のラベルは mono_align_round_orig に残す。
-dry_run ではレポートのみ出力する。レポートは {out_dir}/refine_label_boundary.{json,txt}。
-既定 off (config の refine_label_boundary.enable)。
+音域は full_score_round の楽譜から曲単位で求める (ノートの無い区間は無視)。
+
+fit (補正前のラベルで 1 回だけ) は {out_dir}/llsm_fit.json に保存し、stage 1 の llsm の
+V/UV と F0 margin (auto のとき) はこれを読む (nnsvs-fit-llsm-vuv を再実行しない)。
+dry_run ではラベルを変えず、fit とレポート ({out_dir}/refine_label_boundary.{json,txt}) のみ。
 """
 
 import json
@@ -17,8 +20,9 @@ from sys import argv
 
 import yaml
 
+KIT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULTS = {
-    'enable': False,
+    'enable': True,
     'dry_run': False,
     'threshold': 'auto',  # HNR 閾値 [dB] (auto: DB 共通の fric_eer)
     'search_ms': 200,
@@ -26,16 +30,25 @@ DEFAULTS = {
     'growth_limit': 2.0,
     'fill_holes': 3,
     'pau_vowel_energy_db': 6.0,
-    'refine_v_pau': False,
-    'f0_floor': 70,
-    'f0_ceil': 1200,
-    'num_workers': 4,
+    'refine_v_pau': False,  # user の聴感で不採用 (元ラベルが最良)
+    'f0_scan_method': 'harvest',  # margin fit 用の 1 回目の F0 (harvest | dio)
+    'num_workers': 4,  # 空きメモリで自動制限 (1 曲 3 GB 見積もり)
     'top_n': 20,
 }
 
 
+def llsm_acoustic_config(config: dict) -> dict:
+    """llsm の acoustic 設定 (percentile, correct_vuv など。無ければ空)。"""
+    name = config.get('llsm_acoustic_features')
+    path = KIT_ROOT / 'conf' / 'prepare_features' / 'acoustic' / f'{name}.yaml'
+    if not name or not path.exists():
+        return {}
+    with open(path, encoding='utf-8') as f:
+        return yaml.safe_load(f) or {}
+
+
 def main(path_config_yaml: str | Path) -> None:
-    """config の refine_label_boundary に従って補正する。"""
+    """config の refine_label_boundary に従って fit と補正をする。"""
     with open(path_config_yaml, encoding='utf-8') as fy:
         config = yaml.safe_load(fy)
     opts = {**DEFAULTS, **(config.get('refine_label_boundary') or {})}
@@ -46,10 +59,10 @@ def main(path_config_yaml: str | Path) -> None:
     out_dir = Path(config['out_dir'])
     lab_dir = out_dir / 'mono_align_round'
     orig_dir = out_dir / 'mono_align_round_orig'
-    labs = [
-        p for p in sorted(lab_dir.glob('*.lab')) if (out_dir / 'wav' / f'{p.stem}.wav').exists()
-    ]
-    if len(labs) < len(list(lab_dir.glob('*.lab'))):
+    score_dir = out_dir / 'full_score_round'
+    all_labs = sorted(lab_dir.glob('*.lab'))
+    labs = [p for p in all_labs if (out_dir / 'wav' / f'{p.stem}.wav').exists()]
+    if len(labs) < len(all_labs):
         logging.warning('labels without wav are not refined')
     wavs = [out_dir / 'wav' / f'{p.stem}.wav' for p in labs]
     cfg = label_refine.RefineConfig(
@@ -60,21 +73,31 @@ def main(path_config_yaml: str | Path) -> None:
         pau_vowel_energy_db=float(opts['pau_vowel_energy_db']),
         refine_v_pau=bool(opts['refine_v_pau']),
     )
+    ac = llsm_acoustic_config(config)
+    fit = label_refine.FitConfig(
+        sample_rate=int(config.get('sample_rate', 48000)),
+        f0_scan_method=str(opts['f0_scan_method']),
+        f0_extractor=str(ac.get('f0_extractor', 'harvest')),
+        margin_percentile=tuple(ac.get('f0_margin_percentile', (1, 99))),
+        vuv_percentile=float(ac.get('vuv_auto_percentile', 99.5)),
+        correct_vuv=bool(ac.get('correct_vuv', False)),
+        res_type=str(ac.get('res_type', 'scipy')),
+    )
     if not opts['dry_run']:
         shutil.copytree(lab_dir, orig_dir, dirs_exist_ok=True)
     threshold = None if opts['threshold'] in (None, 'auto') else float(opts['threshold'])
     logging.info('Refining label boundaries in %s (dry_run: %s)', lab_dir, opts['dry_run'])
     rep = label_refine.refine_db(
         wavs,
-        [orig_dir / p.name for p in labs] if not opts['dry_run'] else labs,
+        labs if opts['dry_run'] else [orig_dir / p.name for p in labs],
         None if opts['dry_run'] else lab_dir,
         cfg,
+        fit,
+        [score_dir / p.name for p in labs],
         threshold,
-        int(config.get('sample_rate', 48000)),
-        float(opts['f0_floor']),
-        float(opts['f0_ceil']),
         int(opts['num_workers']),
         int(opts['top_n']),
+        out_dir / 'llsm_fit.json',
     )
     text = label_refine.format_report(rep)
     logging.info('\n%s', text)

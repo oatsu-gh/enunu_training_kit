@@ -78,15 +78,16 @@ def main(path_config_yaml: str | Path) -> None:
     # full_score を丸めて full_score_round に保存する。
     round_lab.main(path_config_yaml)
 
-    # mono_align_round の境界 (母音↔無声子音, pau→母音) を HNR の有声/無声の切替点に寄せる。
-    # 既定 off (config の refine_label_boundary.enable)。元のラベルは mono_align_round_orig。
-    refine_label_boundary.main(path_config_yaml)
-
     # roundとか済ませた full_score をモノラベルにして mono_score として保存する。
     full2mono.main(path_config_yaml)
 
     # mono_align と mono_score の音素記号が一致しているか検査する。
     compare_mono_align_and_mono_score.main(path_config_yaml)
+
+    # llsm の V/UV 閾値と F0 margin を fit して llsm_fit.json に保存し (補正前のラベル、楽譜音域)、
+    # mono_align_round の境界 (母音↔無声子音, pau→母音) を HNR の有声/無声の切替点に寄せる。
+    # 既定 on (config の refine_label_boundary.enable)。元のラベルは mono_align_round_orig。
+    refine_label_boundary.main(path_config_yaml)
 
     # mono_align の時刻を full_score にコピーして full_align として保存する。
     # この時、最後の休符終了時刻だけは mono_align ではなく full_score の値を取得する。
