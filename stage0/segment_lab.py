@@ -3,10 +3,12 @@
 """
 ラベルを休符で分割する。
 
-最初に長い休符で分割したのち、そのあと一定の長さまたは休符の出現回数ごとに分割する。
+- segment_mode: rest (既定) は 1 拍以上の休符の中央で、目標の長さになるように分割する。
+- segment_mode: legacy は長い休符で分割したのち、休符の直前で一定の長さごとに分割する。
 """
 
 import itertools
+import re
 from functools import partial
 from os import makedirs
 from pathlib import Path
@@ -16,7 +18,7 @@ import utaupy
 import yaml
 from natsort import natsorted
 from tqdm.contrib.concurrent import process_map
-from utaupy.label import Label
+from utaupy.label import Label, Phoneme
 
 
 def check_labfile_count_and_names(dirs: list[Path]) -> None:
@@ -39,6 +41,170 @@ def check_labfile_count_and_names(dirs: list[Path]) -> None:
         if len(set(names)) == 1:
             continue
         raise ValueError(f'ファイル名が一致しません: {names}')
+
+
+def _check_labels(
+    mono_score_label: Label,
+    full_score_label: Label,
+    mono_align_label: Label,
+    full_align_label: Label,
+    pauses: list[str],
+) -> None:
+    """各ラベルの音素数が一致し、最初と最後の音素が休符であることを確認する。"""
+    phoneme_counts = [
+        len(mono_score_label),
+        len(full_score_label),
+        len(mono_align_label),
+        len(full_align_label),
+    ]
+    if len(set(phoneme_counts)) != 1:
+        error_msg = f'各ラベル内の音素数 ({", ".join(map(str, phoneme_counts))}) が一致しません。'
+        raise ValueError(error_msg)
+    if mono_score_label[0].symbol not in pauses:
+        raise ValueError(f'最初の音素が休符ではありません: {mono_score_label[0].symbol}')
+    if mono_score_label[-1].symbol not in pauses:
+        raise ValueError(f'最後の音素が休符ではありません: {mono_score_label[-1].symbol}')
+
+
+def _length(seg: Label) -> float:
+    """セグメント長 [100ns]"""
+    return sum(ph.duration for ph in seg)
+
+
+def _to_tuple(
+    segments: list[list[Label]],
+) -> tuple[list[Label], list[Label], list[Label], list[Label]]:
+    """(4 種のラベルの組) のリストを、ラベルの種類ごとのリストにして検査する。"""
+    for seg in segments:
+        lengths = [len(lab) for lab in seg]
+        # 4種類のセグメントの音素数が一致しない場合はエラー
+        if len(set(lengths)) != 1:
+            raise ValueError(f'音素数が一致しません: {lengths}')
+        if lengths[0] <= 1:
+            raise ValueError(f'音素数が少なすぎます: {lengths[0]}')
+    mono_score, full_score, mono_align, full_align = (
+        [seg[i] for seg in segments] for i in range(4)
+    )
+    return mono_score, full_score, mono_align, full_align
+
+
+TEMPO_PATTERN = re.compile(r'/E:[^/]*?~([0-9.]+)!')
+FRAME = 50000  # 5 ms [100ns]
+
+
+def _tempos(full_score_label: Label, default: float = 120.0) -> list[float]:
+    """フルラベルの E 欄 (e5) から各音素のテンポを取る。xx は直前の値を使う。"""
+    found = [TEMPO_PATTERN.search(ph.symbol or '') for ph in full_score_label]
+    # 先頭の xx は最初に見つかったテンポにする
+    tempo = next((float(m.group(1)) for m in found if m), default)
+    tempos = []
+    for m in found:
+        if m:
+            tempo = float(m.group(1))
+        tempos.append(tempo)
+    return tempos
+
+
+def _part(ph: Phoneme, start: float, end: float) -> Phoneme:
+    """音素の一部分 (start - end) を同じ記号で作る。"""
+    new = Phoneme()
+    new.start, new.end, new.symbol = start, end, ph.symbol
+    return new
+
+
+def _keep(duration: float, limit: float) -> int:
+    """休符のうち segment の端に残す長さ [100ns] (5 ms 単位、1 frame 以上)"""
+    return max(FRAME, int(min(duration, limit) // FRAME * FRAME))
+
+
+def split_label_objects_at_rests(
+    mono_score_label: Label,
+    full_score_label: Label,
+    mono_align_label: Label,
+    full_align_label: Label,
+    min_length: float = 3.0,  # sec
+    max_length: float = 12.0,  # sec
+    min_beats: float = 1.0,
+    min_silence: float = 0.1,  # sec
+    edge_pause: float = 0.5,  # sec
+    max_pause_duration: float = 4.0,  # sec
+    pauses: list[str] | None = None,
+) -> tuple[list[Label], list[Label], list[Label], list[Label]]:
+    """ラベルを休符の途中 (中央) で分割する (segment_mode: rest)。
+
+    候補は楽譜で min_beats 拍以上 (60 / tempo 秒) かつ録音 (mono_align) で min_silence 秒以上の
+    休符。前から順に、歌唱部分 (端の休符を除く) が min_length 以上になった最初の候補で切る。
+    max_pause_duration より長い休符では必ず切る。最後の segment が短い場合は直前に結合する
+    (結合後が max_length 以下のとき)。max_length を超える segment は、録音で min_silence 以上の
+    短い休符のうち中央に近いもので切る (候補がなければ切らない)。
+    切った休符は前後の segment の端に半分ずつ (最大 edge_pause 秒) 残すので、子音・語尾・ブレスの
+    コンテキストは落ちない。
+    """
+    if pauses is None:
+        pauses = ['pau', 'sil']
+    _check_labels(mono_score_label, full_score_label, mono_align_label, full_align_label, pauses)
+    n = len(mono_align_label)
+    align, score = mono_align_label, mono_score_label
+    tempos = _tempos(full_score_label)
+    # 録音で無音の休符 (両端を除く)
+    silent = [
+        i
+        for i in range(1, n - 1)
+        if score[i].symbol in pauses and align[i].duration >= min_silence * 1e7
+    ]
+    # min_beats 拍以上の休符 (分割候補)
+    primary = [i for i in silent if score[i].duration >= min_beats * 60 / tempos[i] * 1e7]
+    forced = {i for i in primary if align[i].duration > max_pause_duration * 1e7}
+
+    def content(a: int, b: int) -> float:
+        """休符 a と b の間の歌唱部分の長さ [100ns]"""
+        return align[b].start - align[a].end
+
+    cuts: list[int] = []
+    prev = 0
+    for i in primary:
+        if i in forced or content(prev, i) >= min_length * 1e7:
+            cuts.append(i)
+            prev = i
+    # 最後の segment が短い場合は直前と結合する
+    if (
+        cuts
+        and cuts[-1] not in forced
+        and content(cuts[-1], n - 1) < min_length * 1e7
+        and content(cuts[-2] if len(cuts) > 1 else 0, n - 1) <= max_length * 1e7
+    ):
+        cuts.pop()
+
+    # max_length を超える segment は録音で無音の短い休符で切る
+    def split_long(a: int, b: int) -> list[int]:
+        if content(a, b) <= max_length * 1e7:
+            return []
+        inner = [i for i in silent if a < i < b]
+        if not inner:
+            return []
+        center = (align[a].end + align[b].start) / 2
+        c = min(inner, key=lambda i: abs((align[i].start + align[i].end) / 2 - center))
+        return [*split_long(a, c), c, *split_long(c, b)]
+
+    bounds = [0, *cuts, n - 1]
+    bounds = [0] + [c for a, b in itertools.pairwise(bounds) for c in [*split_long(a, b), b]]
+
+    # segment を作る。境界の休符は前後に半分ずつ (最大 edge_pause) 残す。
+    labels = (mono_score_label, full_score_label, mono_align_label, full_align_label)
+    segments = []
+    for a, b in itertools.pairwise(bounds):
+        seg = []
+        for lab in labels:
+            pa, pb = lab[a], lab[b]
+            limit_a = pa.duration if a == 0 else pa.duration / 2
+            limit_b = pb.duration if b == n - 1 else pb.duration / 2
+            head = _part(pa, pa.end - _keep(limit_a, edge_pause * 1e7), pa.end)
+            tail = _part(pb, pb.start, pb.start + _keep(limit_b, edge_pause * 1e7))
+            new = Label()
+            new.extend([head, *lab[a + 1 : b], tail])
+            seg.append(new)
+        segments.append(seg)
+    return _to_tuple(segments)
 
 
 def _segment_labels_at_pause(
@@ -75,18 +241,12 @@ def split_label_objects(
     max_pause_duration: float,  # sec
     max_segment_length: float,  # sec
     pauses: list[str] | None = None,
-    min_segment_length: float | None = None,  # sec
-    split_pause_duration: float = 0.1,  # sec
 ) -> tuple[list[Label], list[Label], list[Label], list[Label]]:
-    """ラベルを休符で分割する。
+    """ラベルを休符の直前で分割する (segment_mode: legacy)。
 
     休符の長さが max_pause_duration より長い場合は必ず分割し、その休符を除去する。
-    min_segment_length を指定した場合は nnsvs (recipes/_common/no2 の segment_labels) と同様に、
-    セグメントが min_segment_length 以上になったら split_pause_duration 以上の休符で分割する。
-    最後のセグメントが短い場合は直前のセグメントに結合する。長さは nnsvs と同じく mono_align で測る。
-    min_segment_length が None の場合は mono_score の長さで max_segment_length を超えないように
-    結合する (旧挙動)。
-    各セグメントは先頭の休符を含む。
+    それ以外は mono_score の長さで max_segment_length を超えないように結合する。
+    各セグメントは先頭の休符を含み、末尾の休符を含まない。
     """
     # 休符扱いの音素一覧
     if pauses is None:
@@ -95,23 +255,8 @@ def split_label_objects(
     # 秒を LAB の単位 (100ns) に換算する。
     max_pause_duration *= 1e7
     max_segment_length *= 1e7
-    min_length = None if min_segment_length is None else min_segment_length * 1e7
-    split_pause_duration *= 1e7
 
-    # 各LABファイルの音素数が一致するか、最初と最後の音素が休符であるかを確認する。
-    phoneme_counts = [
-        len(mono_score_label),
-        len(full_score_label),
-        len(mono_align_label),
-        len(full_align_label),
-    ]
-    if len(set(phoneme_counts)) != 1:
-        error_msg = f'各ラベル内の音素数 ({", ".join(map(str, phoneme_counts))}) が一致しません。'
-        raise ValueError(error_msg)
-    if mono_score_label[0].symbol not in pauses:
-        raise ValueError(f'最初の音素が休符ではありません: {mono_score_label[0].symbol}')
-    if mono_score_label[-1].symbol not in pauses:
-        raise ValueError(f'最後の音素が休符ではありません: {mono_score_label[-1].symbol}')
+    _check_labels(mono_score_label, full_score_label, mono_align_label, full_align_label, pauses)
 
     # 毎休符で分割した (mono_score, full_score, mono_align, full_align) のリスト
     short_segments = list(
@@ -123,32 +268,17 @@ def split_label_objects(
         )
     )
 
-    def _length(seg: Label, skip_pause: bool = True) -> float:
-        """セグメント長 [100ns]。skip_pause: 先頭の休符を除く"""
-        if skip_pause and len(seg) > 0 and seg[0].symbol in pauses:
-            seg = seg[1:]
-        return sum(ph.duration for ph in seg)
-
-    # 長さを測るラベル (0: mono_score, 2: mono_align)
-    r = 0 if min_length is None else 2
     # 分割後のセグメント (4 種のラベルの組) のリスト
     segments: list[list[Label]] = []
     current: list[Label] = [Label() for _ in range(4)]
-    current_after_long_pause = True
     for short in short_segments:
-        pause_duration = short[r][0].duration
-        current_length = _length(current[r])  # nnsvs の min_duration と比べる長さ
-        short_length = _length(short[r], skip_pause=False)
+        pause_duration = short[0][0].duration
         # 開始の休符が基準より長い場合は、休符を除去してセグメントを新規作成する。
         if pause_duration > max_pause_duration:
-            new_seg, new_after_long_pause = [lab[1:] for lab in short], True
-        # 十分な長さになった後の休符、または結合すると基準長を超える場合は、休符を残して新規作成する。
-        elif (
-            min_length is not None
-            and current_length >= min_length
-            and pause_duration >= split_pause_duration
-        ) or _length(current[r], False) + short_length > max_segment_length:
-            new_seg, new_after_long_pause = list(short), False
+            new_seg = [lab[1:] for lab in short]
+        # 結合すると基準長を超える場合は、休符を除去せずにセグメントを新規作成する。
+        elif _length(current[0]) + _length(short[0]) > max_segment_length:
+            new_seg = list(short)
         # それ以外はセグメントを延長する。
         else:
             for lab, s in zip(current, short, strict=True):
@@ -157,52 +287,11 @@ def split_label_objects(
         # セグメントが空の場合はセグメント追加をスキップする。
         if len(current[0]) > 0:
             segments.append(current)
-        current, current_after_long_pause = new_seg, new_after_long_pause
-    # 最後のセグメントを追加する。min_segment_length より短い場合は直前のセグメントに結合する。
-    if (
-        min_length is not None
-        and segments
-        and not current_after_long_pause
-        and _length(current[r]) < min_length
-        and _length(segments[-1][r], False) + _length(current[r], False) <= max_segment_length
-    ):
-        for lab, s in zip(segments[-1], current, strict=True):
-            lab.extend(s)
-    else:
-        segments.append(current)
+        current = new_seg
+    # 最後のセグメントを追加する
+    segments.append(current)
 
-    l_mono_score_segments, l_full_score_segments, l_mono_align_segments, l_full_align_segments = (
-        [seg[i] for seg in segments] for i in range(4)
-    )
-
-    # 各セグメントの音素数が一致しているか確認する。
-    for mono_score_seg, full_score_seg, mono_align_seg, full_align_seg in zip(
-        l_mono_score_segments,
-        l_full_score_segments,
-        l_mono_align_segments,
-        l_full_align_segments,
-        strict=False,
-    ):
-        len_mono_score_seg = len(mono_score_seg)
-        len_full_score_seg = len(full_score_seg)
-        len_mono_align_seg = len(mono_align_seg)
-        len_full_align_seg = len(full_align_seg)
-
-        # 4種類のセグメントの音素数が一致しない場合はエラー
-        if not (
-            len_mono_score_seg == len_full_score_seg == len_mono_align_seg == len_full_align_seg
-        ):
-            error_msg = f'音素数が一致しません: {len_mono_score_seg}, {len_full_score_seg}, {len_mono_align_seg}, {len_full_align_seg}'
-            raise ValueError(error_msg)
-        if len_mono_score_seg <= 1:
-            raise ValueError(f'音素数が少なすぎます: {len_mono_score_seg}')
-
-    return (
-        l_mono_score_segments,
-        l_full_score_segments,
-        l_mono_align_segments,
-        l_full_align_segments,
-    )
+    return _to_tuple(segments)
 
 
 def _process_one_song(
@@ -220,18 +309,25 @@ def _process_one_song(
     in_full_align_lab = utaupy.label.load(orig_full_align_path)
 
     # Labelオブジェクトを分割してセグメント化する
-    mono_score_segments, full_score_segments, mono_align_segments, full_align_segments = (
-        split_label_objects(
-            in_mono_score_lab,
-            in_full_score_lab,
-            in_mono_align_lab,
-            in_full_align_lab,
+    labels = (in_mono_score_lab, in_full_score_lab, in_mono_align_lab, in_full_align_lab)
+    if config.get('segment_mode', 'rest') == 'rest':
+        opts = config.get('segment_rest') or {}
+        segments = split_label_objects_at_rests(
+            *labels,
+            min_length=float(opts.get('min_length', 3.0)),
+            max_length=float(opts.get('max_length', 12.0)),
+            min_beats=float(opts.get('min_beats', 1.0)),
+            min_silence=float(opts.get('min_silence', 0.1)),
+            edge_pause=float(opts.get('edge_pause', 0.5)),
+            max_pause_duration=config['max_pause_duration'],
+        )
+    else:
+        segments = split_label_objects(
+            *labels,
             max_pause_duration=config['max_pause_duration'],
             max_segment_length=config['max_segment_length'],
-            min_segment_length=config.get('min_segment_length'),
-            split_pause_duration=config.get('split_pause_duration', 0.1),
         )
-    )
+    mono_score_segments, full_score_segments, mono_align_segments, full_align_segments = segments
 
     # セグメントを保存する。その際、ファイル名は元のファイル名にセグメント番号を付加する。
     for idx, (mono_score_seg, full_score_seg, mono_align_seg, full_align_seg) in enumerate(

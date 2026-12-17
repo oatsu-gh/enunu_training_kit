@@ -42,15 +42,21 @@ question_path: "hed/jp_etk_002.hed"
 #                DATA PREPROCESS SETTINGS                 #
 ###########################################################
 ## How to segment LAB and WAV before training on stage-0
-## Long pauses over `max_pause_duration` will be removed.
-## Each segment length will be shorter than `max_segment_length`.
-max_pause_duration: 4 # default: 4 [s] これより長い休符を除去して学習します。
-max_segment_length: 30 # default: 30 [s] この長さよりなるべく短くなるように分割して学習します。
-## nnsvs と同じ粒度の分割 (recipes/_common/no2 の segment_min_duration / segmentation_threshold)。
-## セグメントが min_segment_length [s] 以上になったら split_pause_duration [s] 以上の休符で分割する (長さは mono_align で測る)。
-## min_segment_length を空にすると max_segment_length まで結合する (旧挙動、1 epoch の更新回数が約 1/3)。
-min_segment_length: 5 # default: 5 [s]
-split_pause_duration: 0.1 # default: 0.1 [s]
+## rest (既定): 楽譜で 1 拍 (60 / tempo 秒) 以上かつ録音で無音の休符の中央で切る。
+##   前から、歌唱部分が min_length 以上になった最初の候補で切り、短い最後の segment は直前に結合する。
+##   max_length を超える segment だけ、録音で無音の短い休符 (min_silence 以上) の中央で追加で切る。
+##   切った休符は前後の segment の端に最大 edge_pause 秒ずつ残す (子音・語尾・ブレスを落とさない)。
+## legacy: 休符の直前で、max_segment_length を超えないように結合する (旧挙動、1 epoch の更新回数が約 6 割)。
+segment_mode: rest
+segment_rest:
+  min_length: 3 # [s] 歌唱部分 (端の休符を除く) の最小長
+  max_length: 12 # [s] これを超える segment は短い休符でも切る
+  min_beats: 1.0 # 分割候補にする休符の長さ [拍]
+  min_silence: 0.1 # [s] 録音 (mono_align) の休符がこれ以上のときだけ切る
+  edge_pause: 0.5 # [s] segment の端に残す休符の最大長
+## 両方式: max_pause_duration より長い休符では必ず切る (legacy ではその休符を除去する)。
+max_pause_duration: 4 # default: 4 [s]
+max_segment_length: 30 # default: 30 [s] legacy のみ。この長さよりなるべく短くなるように分割する。
 ## Choices are [strict, middle, lenient]
 vowel_duration_check: middle
 

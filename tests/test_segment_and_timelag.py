@@ -1,10 +1,10 @@
-"""segment 分割 (nnsvs 相当の粒度) と timelag データの絞り込みの test。"""
+"""segment 分割と timelag データの絞り込みの test。"""
 
 from nnmnkwii.io import hts
 from utaupy.label import Label, Phoneme
 
 from stage0.finalize_lab_and_wav import filter_timelag_labels
-from stage0.segment_lab import split_label_objects
+from stage0.segment_lab import split_label_objects, split_label_objects_at_rests
 
 
 def _label(items: list[tuple[str, float]]) -> Label:
@@ -18,36 +18,36 @@ def _label(items: list[tuple[str, float]]) -> Label:
     return label
 
 
-# 3 s のフレーズを 0.5 s の休符で 5 回並べ、6 s の休符 (除去される) の後に 1 フレーズ
 PHRASE = [('k', 0.1), ('a', 2.9)]
-ITEMS = [('pau', 0.5)] + ([*PHRASE, ('pau', 0.5)]) * 4 + PHRASE + [('pau', 6.0)]
-ITEMS += [*PHRASE, ('pau', 0.5)]
-
-
-def _split(min_segment_length: float | None, items: list = ITEMS) -> list[Label]:
-    labels = [_label(items) for _ in range(4)]
-    return split_label_objects(
-        *labels,
-        max_pause_duration=4,
-        max_segment_length=30,
-        min_segment_length=min_segment_length,
-    )[2]
 
 
 def _lengths(segments: list[Label]) -> list[float]:
     return [round((seg[-1].end - seg[0].start) * 1e-7, 1) for seg in segments]
 
 
-def test_split_like_nnsvs() -> None:
-    # 5 s 以上になった時点の休符で分割する。長い休符で区切られた segment は結合しない。
-    assert _lengths(_split(5)) == [7.0, 7.0, 3.5, 3.0]
-    # 短い最後の segment は直前に結合する。
-    assert _lengths(_split(5, [('pau', 0.5)] + ([*PHRASE, ('pau', 0.5)]) * 3)) == [10.5]
+def test_split_at_rests() -> None:
+    # テンポ 120 (1 拍 0.5 s)。0.6 s の休符は候補、0.2 s の休符は長すぎる segment のときだけ使う
+    items = [('pau', 1.0), *PHRASE, ('pau', 0.6), *PHRASE, ('pau', 0.2), *PHRASE]
+    items += [('pau', 0.6), *PHRASE, ('pau', 1.0)]
+    mono = _label(items)
+    full = _label([(f'x-{ph}+x/E:xx~120!1@xx', d) for ph, d in items])
+    labels = [mono, full, _label(items), _label(items)]
+    segs = split_label_objects_at_rests(*labels, min_length=3, max_length=12)
+    # 休符の中央で切り、端に半分 (最大 0.5 s) ずつ残す
+    assert _lengths(segs[2]) == [3.8, 6.8, 3.8]
+    assert all(seg[0].symbol == 'pau' and seg[-1].symbol == 'pau' for seg in segs[0])
+    assert all(seg[0].symbol.startswith('x-pau') for seg in segs[1])
+    segs = split_label_objects_at_rests(*labels, min_length=3, max_length=5)
+    assert _lengths(segs[2]) == [3.8, 3.4, 3.4, 3.8]
 
 
-def test_split_old_behavior() -> None:
-    # min_segment_length: null は 30 s まで結合する (旧挙動)
-    assert _lengths(_split(None)) == [17.5, 3.0]
+def test_split_legacy() -> None:
+    # 3 s のフレーズを 0.5 s の休符で 5 回並べ、6 s の休符 (除去される) の後に 1 フレーズ
+    items = [('pau', 0.5)] + ([*PHRASE, ('pau', 0.5)]) * 4 + PHRASE + [('pau', 6.0)]
+    items += [*PHRASE, ('pau', 0.5)]
+    labels = [_label(items) for _ in range(4)]
+    segs = split_label_objects(*labels, max_pause_duration=4, max_segment_length=30)
+    assert _lengths(segs[2]) == [17.5, 3.0]
 
 
 def _hts(items: list[tuple[int, int, str]]) -> hts.HTSLabelFile:
