@@ -1,7 +1,7 @@
 # enunu_training_kit 変更一覧 (main → dev)
 
 - **比較元:** `origin/main` (`2bed477`)
-- **比較先:** `dev` (`502855a`)。未 commit の変更はありません。
+- **比較先:** `dev`。未 commit の変更はありません。
 - **記号:**
   - ⚠ 出力や動作、既定値が変わる変更
   - ➕ 追加 (既存の動作は変わらない)
@@ -22,9 +22,10 @@
 | ⚠   | `synthesis.sh` が `++synthesis.dtype` を渡す、`-m` で呼ぶ | 8372d96         | synthesis config に `dtype` がなく stage 6 が `Key 'dtype' is not in struct` で落ちていたのを直した。`nnsvs.bin.*` は `python -m` で呼ぶ                                                    |
 | ⚠   | `generate.sh` を削除                             | 8372d96                  | nnsvs 側で `nnsvs-generate` が廃止されており、未使用だった                                                                                                                              |
 | ⚠   | stage 0 のラベル境界補正 `refine_label_boundary` と、llsm の V/UV 閾値・F0 margin の fit の一本化 | c3497cf, 2cc8b31 | `config.yaml` の `refine_label_boundary.enable` (**既定 true**)。pyllsm2 が必要。compare_mono_align_and_mono_score の後で、補正前のラベルと楽譜 (`full_score_round`、曲単位の音域) から F0 margin と HNR 閾値 (fric_eer) を 1 回 fit して `{out_dir}/llsm_fit.json` に保存し、`mono_align_round` の 母音↔無声子音・pau→母音 の境界を HNR の有声・無声の切替点に寄せる (元ラベルは `mono_align_round_orig`、レポートは `{out_dir}/refine_label_boundary.{json,txt}`)。`dry_run: true` は fit と報告だけ。`f0_scan_method` (harvest / dio) は margin fit 用の 1 回目の F0。`num_workers` は空きメモリで制限 (1 曲 3 GB)。`refine_v_pau` は user の聴感で不採用 (既定 false)。stage 1 (llsm) の `feature_generation{,2}.sh` は `{out_dir}/llsm_fit.json` があれば `nnsvs-fit-llsm-vuv` を実行せず複製する。llsm yaml は `vuv_threshold_method: fric_eer`。**ラベルが変わるので全 model の再学習が必要** |
-| ⚠   | 学習を nnsvs 並みに速くする (timing) | b891a2b, b780fa6, afe3ee2 | timelag / duration の schedulefree config は `use_detect_anomaly: false` (true は 3-6 倍遅い)。timelag model は nnsvs と同じ 32 x 3、dropout 0.5 (旧 256 x 2、0.6)。`config.yaml` の `train_num_workers` (空: Linux 2、Windows の bat 0) を timelag / duration / nucleus_timing / acoustic の DataLoader に渡す |
-| ⚠   | segment 分割を nnsvs と同じ粒度にした | 0e5388b | `min_segment_length: 5` / `split_pause_duration: 0.1` で、mono_align の長さが 5 s 以上になったら 0.1 s 以上の休符で分割し、短い最後の segment は直前に結合する (nnsvs の `segment_labels` と同じ規則、segment は先頭の休符を含む)。リツ Ver2.0.2 で 1315 → 2185 segment (nnsvs 2187)、batch 8 の 1 epoch は 142 → 240 step。`min_segment_length` を空にすると旧挙動 |
-| ⚠   | timelag の学習データを nnsvs の finalize_lab と同じにした | d1351a6 | `timelag_label_filter.enable` (既定 true)。音符の先頭の音素だけを残し (従来は全音素で学習し、合成時は音符の先頭だけを予測していた)、許容範囲外 (音符 95 ms、休符 195 ms) の timelag を除く。楽譜の offset 補正 (nnsvs は segment 単位で on) は歌い手の系統的なずれも消すため `offset_correction: false` (既定)。有効な音符が半分未満の segment は全 model の学習から除外する。false で旧挙動 |
+| ⚠   | 学習を速くする (timing) | b891a2b, b780fa6, afe3ee2, e934076 | timelag / duration の schedulefree config は `use_detect_anomaly: false` (true は 3-6 倍遅い)。timelag model は nnsvs と同じ 32 x 3、dropout 0.5 (旧 256 x 2、0.6)。`config.yaml` の `train_num_workers` (空: 0) を timelag / duration / nucleus_timing / acoustic の DataLoader に渡す (Python 3.14 以降は worker を epoch ごとに forkserver で起動するため、2 では timelag smoke が 0.15 → 9 s/epoch に遅くなる) |
+| ⚠   | segment を休符の中央で切るようにした | 0e5388b, a1128e2 | `segment_mode: rest` (既定)。楽譜で 1 拍 (60 / tempo 秒) 以上かつ録音で無音 (0.1 s 以上) の休符を候補に、歌唱部分が `segment_rest.min_length` (3 s) 以上になった最初の候補の中央で切る。短い最後の segment は直前に結合し、`max_length` (12 s) を超える segment だけ録音で無音の短い休符でも切る。切った休符は前後の端に最大 `edge_pause` (0.5 s) ずつ残す (子音・語尾・ブレスを落とさない)。リツ Ver2.0.2 で 1315 → 2295 segment (平均 7.7 s、最長 49.8 s)、batch 8 の 1 epoch は 142 → 252 step。`segment_mode: legacy` で旧挙動 |
+| ⚠   | timelag の学習データを nnsvs の finalize_lab と同じにした、acoustic の楽譜ラベルを音声の先頭にそろえた | d1351a6, f4b322b, 0c846b2, 4146a65 | `timelag_label_filter.enable` (既定 true)。音符の先頭の音素だけを残し (従来は全音素で学習し、合成時は音符の先頭だけを予測していた)、楽譜の offset を `offset_correction_mode` (既定 `keep_global_median`: segment ごとのずれのうち DB 全体の中央値からの残差だけ補正し、歌い手の先行は残す。`segment` は nnsvs の旧既定、`none` は補正なし) で補正し、補正後に残る中央値から 95 ms (休符 195 ms) を超える timelag を除く。有効な音符が半分未満の segment は全 model の学習から除外する。acoustic の `label_phone_score` は自身の先頭ではなく音声の切り出し位置 (align の先頭) で 0 にそろえる (nnsvs f83b337 と同じ) |
+| ⚠   | acoustic の world / melf0 model で phoneme embedding を有効にした | 058d9a9 | nnsvs dev と同じ `embed_dim: 256`、`in_ph_start_idx` / `in_ph_end_idx` は hed から自動。**既存 checkpoint とは model 形状が変わる** |
 | ⚠   | dev / eval の分割を曲単位にした | f0c46eb | `list_by` (既定 `song`) を読むようにした (従来は設定を無視して segment 単位で、同じ曲の隣の segment が dev と train に分かれていた) |
 | ⚠   | llsm の `prepare_static_features` に V/UV・F0 の設定を移植、`f0_margin_percentile: [1, 99]` を明記 | 5e71ed4 | V/UV 方式名は `vowel_fric_err` (旧名 `fric_eer`) |
 
