@@ -57,7 +57,7 @@ vowel_duration_check: middle
 refine_label_boundary:
   enable: true
   dry_run: false # true: fit and report only (labels are not changed)
-  threshold: auto # HNR threshold [dB] (auto: one value per DB, fric_eer)
+  threshold: auto # HNR threshold [dB] (auto: one value per DB, vowel_fric_err)
   search_ms: 200
   min_ratio: 0.3 # shrunk phoneme >= original length x min_ratio
   growth_limit: 2.0 # consonant / pau must stay < original length x growth_limit
