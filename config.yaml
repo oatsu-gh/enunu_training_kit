@@ -54,6 +54,16 @@ split_pause_duration: 0.1 # default: 0.1 [s]
 ## Choices are [strict, middle, lenient]
 vowel_duration_check: middle
 
+## timelag 用データの作り方 (nnsvs の finalize_lab.py と同じ)。
+## enable: true で音符の先頭だけを残し、楽譜の offset を補正して、許容範囲外の timelag を除外する。
+## 有効な音符が半分未満の segment は全 model の学習から除外する。false: 全音素をそのまま使う (旧挙動)
+timelag_label_filter:
+  enable: true
+  global_offset_correction: false # true: 曲単位、false: segment 単位で補正する
+  offset_correction_threshold: 0.01 # [s] 曲全体のずれがこれより大きいときだけ補正する
+  allowed_range: [-20, 19] # |timelag| [frame (5 ms)] の許容範囲
+  allowed_range_rest: [-40, 39] # 休符の |timelag| の許容範囲
+
 ## Label boundary refinement before training (requires pyllsm2)
 ## Moves vowel <-> unvoiced consonant and pau -> vowel boundaries to the V/UV switch
 ## of the llsm HNR. Report: {out_dir}/refine_label_boundary.{json,txt}

@@ -5,7 +5,9 @@
 timelag とか duration とか acoustic の学習用フォルダにコピーする。
 あと音声ファイルを切断する。
 
-音声の offset_correction がよくわからんので実装できてない。
+timelag 用データは nnsvs (recipes/_common/no2/utils/finalize_lab.py) と同様に、
+音符の開始位置だけを残し、楽譜の offset を補正して、許容範囲外の timelag を除外する。
+有効な音符が少ない segment は全 model の学習から除外する。
 """
 
 import warnings
@@ -17,9 +19,11 @@ from pathlib import Path
 from shutil import copy
 from sys import argv
 
+import numpy as np
 import utaupy as up
 import yaml
 from natsort import natsorted
+from nnmnkwii.io import hts
 from tqdm import tqdm
 from tqdm.contrib.concurrent import process_map
 
@@ -43,30 +47,148 @@ def lab_fix_offset(path_lab: str | Path) -> None:
     label.write(path_lab)
 
 
-def prepare_data_for_timelag_models(
-    full_align_round_seg_files: list, full_score_round_seg_files: list, timelag_dir: str | Path
-) -> None:
-    """
-    timilagモデル用にラベルファイルをコピーする
+def _is_silence(context: str) -> bool:
+    return '-sil' in context or '-pau' in context
 
-    Shiraniさんのレシピではoffset_correstionの工程が含まれるが、
-    このプログラムでは実装していない。
+
+def _trim_sil_and_pau(lab: hts.HTSLabelFile) -> hts.HTSLabelFile:
+    """先頭と末尾の休符を除く"""
+    forward, backward = 0, len(lab) - 1
+    while forward < backward and _is_silence(lab.contexts[forward]):
+        forward += 1
+    while backward > forward and _is_silence(lab.contexts[backward]):
+        backward -= 1
+    return lab[forward : backward + 1]
+
+
+def _remove_sil_and_pau(lab: hts.HTSLabelFile) -> hts.HTSLabelFile:
+    newlab = hts.HTSLabelFile()
+    for line in lab:
+        if not _is_silence(line[-1]):
+            newlab.append(line, strict=False)
+    return newlab
+
+
+def _get_note_indices(lab: hts.HTSLabelFile) -> list[int]:
+    """楽譜ラベルで開始時刻が変わる音素 (音符の先頭) の index"""
+    starts = lab.start_times
+    return [0] + [i for i in range(1, len(lab)) if starts[i] != starts[i - 1]]
+
+
+def _mean_offset(lab_align: hts.HTSLabelFile, lab_score: hts.HTSLabelFile) -> int:
+    """音符開始時刻の平均のずれ [100ns] (5 ms 単位に丸める)"""
+    note_indices = _get_note_indices(lab_score)
+    onset_align = np.asarray(lab_align.start_times)[note_indices]
+    onset_score = np.asarray(lab_score.start_times)[note_indices]
+    return int(round((onset_align - onset_score).mean() / 50000) * 50000)
+
+
+def filter_timelag_labels(
+    lab_align: hts.HTSLabelFile,
+    lab_score: hts.HTSLabelFile,
+    offset: int,
+    allowed_range: list[int],
+    allowed_range_rest: list[int],
+) -> tuple[hts.HTSLabelFile, hts.HTSLabelFile, int, int]:
+    """timelag 用に音符の先頭だけを残し、楽譜を offset だけずらして、許容範囲外を除く。
+
+    nnsvs の finalize_lab.py と同じ処理。allowed_range は |timelag| [frame (5 ms)] の範囲。
+    returns: (align, score, 有効な音符数, 全音符数)
+    """
+    lab_align = _trim_sil_and_pau(lab_align)
+    lab_score = _trim_sil_and_pau(lab_score)
+    note_indices = _get_note_indices(lab_score)
+    lab_score.start_times = list(np.asarray(lab_score.start_times) + offset)
+    lab_score.end_times = list(np.asarray(lab_score.end_times) + offset)
+    onset_align = np.asarray(lab_align.start_times)[note_indices]
+    onset_score = np.asarray(lab_score.start_times)[note_indices]
+    valid = []
+    for idx, a, b in zip(note_indices, onset_align, onset_score, strict=True):
+        lag = abs(a - b) / 50000
+        lo, hi = allowed_range_rest if _is_silence(lab_score.contexts[idx]) else allowed_range
+        if lo <= lag <= hi:
+            valid.append(idx)
+    return lab_align[valid], lab_score[valid], len(valid), len(note_indices)
+
+
+def prepare_data_for_timelag_models(
+    full_align_round_seg_files: list,
+    full_score_round_seg_files: list,
+    timelag_dir: str | Path,
+    out_dir: str | Path,
+    filter_config: dict,
+) -> list[str]:
+    """
+    timelag モデル用にラベルファイルを用意する。
+
+    filter_config['enable'] が true のときは nnsvs と同様に音符の先頭だけを残し、
+    offset 補正と外れ値の除外をする。false のときは全音素をそのまま複製する (旧挙動)。
+    returns: 有効な音符が少なく学習から除外する segment 名のリスト
     """
     label_phone_align_dir = f'{timelag_dir}/label_phone_align'
     label_phone_score_dir = f'{timelag_dir}/label_phone_score'
-
     makedirs(label_phone_align_dir, exist_ok=True)
     makedirs(label_phone_score_dir, exist_ok=True)
 
-    # 手動設定したフルラベルファイルを複製
-    print('Copying full_align_round_seg files')
-    for path_lab in tqdm(full_align_round_seg_files):
-        copy(path_lab, f'{label_phone_align_dir}/{basename(path_lab)}')
+    if not filter_config.get('enable', True):
+        print('Copying full_align_round_seg and full_score_round_seg files')
+        for path_align, path_score in tqdm(
+            zip(full_align_round_seg_files, full_score_round_seg_files, strict=True)
+        ):
+            copy(path_align, f'{label_phone_align_dir}/{basename(path_align)}')
+            copy(path_score, f'{label_phone_score_dir}/{basename(path_score)}')
+        return []
 
-    # 楽譜から生成したフルラベルファイルを複製
-    print('Copying full_score_round_seg files')
-    for path_lab in tqdm(full_score_round_seg_files):
-        copy(path_lab, f'{label_phone_score_dir}/{basename(path_lab)}')
+    threshold = float(filter_config.get('offset_correction_threshold', 0.01))
+    use_global = bool(filter_config.get('global_offset_correction', False))
+    allowed_range = filter_config.get('allowed_range', [-20, 19])
+    allowed_range_rest = filter_config.get('allowed_range_rest', [-40, 39])
+
+    # 曲全体の offset (休符を除く)
+    global_offsets: dict[str, int] = {}
+    for path_align in natsorted(glob(f'{out_dir}/full_align_round/*.lab')):
+        songname = splitext(basename(path_align))[0]
+        lab_align = _remove_sil_and_pau(hts.load(path_align))
+        lab_score = _remove_sil_and_pau(hts.load(f'{out_dir}/full_score_round/{songname}.lab'))
+        global_offsets[songname] = _mean_offset(lab_align, lab_score)
+
+    black_list = []
+    n_valid_total, n_total = 0, 0
+    print('Filtering timelag labels (offset correction and outlier removal)')
+    for path_align, path_score in tqdm(
+        zip(full_align_round_seg_files, full_score_round_seg_files, strict=True)
+    ):
+        name = splitext(basename(path_align))[0]
+        global_offset = global_offsets[name.rsplit('__seg', 1)[0]]
+        lab_align = hts.load(path_align)
+        lab_score = hts.load(path_score)
+        # 曲全体のずれが大きいときだけ補正する
+        if abs(global_offset * 1e-7) > threshold:
+            offset = (
+                global_offset
+                if use_global
+                else _mean_offset(_trim_sil_and_pau(lab_align), _trim_sil_and_pau(lab_score))
+            )
+        else:
+            offset = 0
+        lab_align, lab_score, n_valid, n_notes = filter_timelag_labels(
+            lab_align, lab_score, offset, allowed_range, allowed_range_rest
+        )
+        n_valid_total += n_valid
+        n_total += n_notes
+        if n_valid < 2 or n_valid < n_notes / 2:
+            print(f'{name} is excluded from training due to incomplete data.')
+            black_list.append(name)
+            continue
+        with open(f'{label_phone_align_dir}/{name}.lab', 'w', encoding='utf-8') as f:
+            f.write(str(lab_align))
+        with open(f'{label_phone_score_dir}/{name}.lab', 'w', encoding='utf-8') as f:
+            f.write(str(lab_score))
+    print(
+        f'Timelag: {n_total - n_valid_total}/{n_total} notes are excluded, '
+        f'{len(black_list)} segments are excluded from training.'
+    )
+    return black_list
 
 
 def prepare_data_for_duration_models(
@@ -169,9 +291,22 @@ def main(path_config_yaml: str | Path) -> None:
     # フルラベルをtimelag用のフォルダに保存する。
     print('Preparing data for timelag models')
     timelag_dir = f'{out_dir}/timelag'
-    prepare_data_for_timelag_models(
-        full_align_round_seg_files, full_score_round_seg_files, timelag_dir
+    black_list = prepare_data_for_timelag_models(
+        full_align_round_seg_files,
+        full_score_round_seg_files,
+        timelag_dir,
+        out_dir,
+        config.get('timelag_label_filter') or {'enable': False},
     )
+    # 有効な音符が少ない segment は全 model の学習から除外する (nnsvs と同じ)
+    if black_list:
+        excluded = {f'{name}.lab' for name in black_list}
+        full_align_round_seg_files = [
+            p for p in full_align_round_seg_files if basename(p) not in excluded
+        ]
+        full_score_round_seg_files = [
+            p for p in full_score_round_seg_files if basename(p) not in excluded
+        ]
 
     # フルラベルのオフセット修正をして、duration用のフォルダに保存する。
     print('Preparing data for duration models')
