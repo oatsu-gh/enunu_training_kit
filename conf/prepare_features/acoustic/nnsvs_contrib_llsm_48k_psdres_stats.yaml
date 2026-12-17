@@ -65,14 +65,16 @@ correct_f0: false
 # <dB>: fixed threshold, null: harvest V/UV only.
 vuv_hnr_threshold: auto
 vuv_auto_percentile: 99.5
-# vowel_pct: the percentile above, fric_eer: balanced error of vowel cores vs fricative
-# tails (s sh ts ch). Same as stage 0 (refine_label_boundary writes {out_dir}/llsm_fit.json,
-# which stage 1 uses instead of nnsvs-fit-llsm-vuv).
-vuv_threshold_method: fric_eer
+# vowel_pct: the percentile above, vowel_fric_err (old name fric_eer): balanced error of
+# vowel cores vs fricative / affricate tails (s sh ts ch). Same as stage 0
+# (refine_label_boundary writes {out_dir}/llsm_fit.json, which stage 1 uses instead of
+# nnsvs-fit-llsm-vuv).
+vuv_threshold_method: vowel_fric_err
 
 # F0 search range of harvest: [semitones below the lowest note, above the highest note].
-# auto: fitted by nnsvs-fit-llsm-vuv (f0_margin_percentile, default 1 / 99, of F0 - note + 1 semitone).
+# auto: fitted by nnsvs-fit-llsm-vuv (f0_margin_percentile of F0 - note, + 1 semitone, rounded up).
 f0_range_margin: auto
+f0_margin_percentile: [1, 99]
 
 # Result of nnsvs-fit-llsm-vuv (set by the recipe scripts).
 llsm_fit_json: dump/llsm_fit.json

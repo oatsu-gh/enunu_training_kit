@@ -57,3 +57,29 @@ correct_vuv: true
 
 # Correct F0 based on the musical score (applied before LLSM analysis).
 correct_f0: false
+
+# V/UV by llsm HNR (0-4 kHz): voiced = harvest voiced and HNR >= threshold. Frames of
+# devoiced vowels (A I U E O in the label) are always unvoiced.
+# auto: fitted from the training utterances by nnsvs-fit-llsm-vuv (written to
+# llsm_fit_json), so that vuv_auto_percentile % of voiced-vowel cores stay voiced.
+# <dB>: fixed threshold, null: harvest V/UV only.
+vuv_hnr_threshold: auto
+vuv_auto_percentile: 99.5
+# vowel_pct: the percentile above, vowel_fric_err (old name fric_eer): balanced error of
+# vowel cores vs fricative / affricate tails (s sh ts ch). Same as stage 0
+# (refine_label_boundary writes {out_dir}/llsm_fit.json, which stage 1 uses instead of
+# nnsvs-fit-llsm-vuv).
+vuv_threshold_method: vowel_fric_err
+
+# F0 search range of harvest: [semitones below the lowest note, above the highest note].
+# auto: fitted by nnsvs-fit-llsm-vuv (f0_margin_percentile of F0 - note, + 1 semitone, rounded up).
+f0_range_margin: auto
+f0_margin_percentile: [1, 99]
+
+# Result of nnsvs-fit-llsm-vuv (set by the recipe scripts).
+llsm_fit_json: dump/llsm_fit.json
+
+# Replace F0 outliers by the median of the voiced run: window (frames, 0: off) and
+# deviation (cent). Other frames are not changed.
+f0_outlier_win: 7
+f0_outlier_cent: 100

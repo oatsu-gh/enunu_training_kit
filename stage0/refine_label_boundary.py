@@ -24,7 +24,7 @@ KIT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULTS = {
     'enable': True,
     'dry_run': False,
-    'threshold': 'auto',  # HNR 閾値 [dB] (auto: DB 共通の fric_eer)
+    'threshold': 'auto',  # HNR 閾値 [dB] (auto: DB 共通の vowel_fric_err)
     'search_ms': 200,
     'min_ratio': 0.3,
     'growth_limit': 2.0,
