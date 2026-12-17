@@ -29,7 +29,7 @@ def check_lab_files(lab_dir: str | Path, threshold: int = 0) -> None:
         label = up.label.load(path_mono)
         if not label.is_valid(threshold):
             invalid_lab_files.append(path_mono)
-    if len(invalid_lab_files) != threshold:
+    if len(invalid_lab_files) != 0:
         print('LABファイルの発声時刻に不具合があります。以下のファイルを点検してください。')
         pprint(invalid_lab_files)
         raise Exception
@@ -63,8 +63,8 @@ def repair_too_short_phoneme(lab_dir: str | Path, threshold: int = 5) -> None:
                 # 直前の音素の終了時刻もずらす。
                 # label[-(i + 1) - 1]
                 label[-i - 2].end -= delta_t
-            # 修正済みデータで上書き保存
-            label.write(path_mono)
+        # 修正済みデータで上書き保存
+        label.write(path_mono)
 
 
 def main(path_config_yaml: str | Path) -> None:
