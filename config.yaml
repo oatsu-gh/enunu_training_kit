@@ -61,15 +61,19 @@ max_segment_length: 30 # default: 30 [s] legacy のみ。この長さよりな�
 vowel_duration_check: middle
 
 ## timelag 用データの作り方 (nnsvs の finalize_lab.py と同じ)。
-## enable: true で音符の先頭だけを残し、許容範囲外の timelag を除外する。
+## enable: true で音符の先頭だけを残し、楽譜の offset を補正して、許容範囲外の timelag を除外する。
 ## 有効な音符が半分未満の segment は全 model の学習から除外する。false: 全音素をそのまま使う (旧挙動)
 timelag_label_filter:
   enable: true
-  # 楽譜の offset 補正。nnsvs は on (segment 単位) だが、歌い手の系統的なずれも消すので既定 off
-  offset_correction: false
-  global_offset_correction: false # true: 曲単位、false: segment 単位で補正する
-  offset_correction_threshold: 0.01 # [s] 曲全体のずれがこれより大きいときだけ補正する
-  # |timelag| [frame (5 ms)] の許容範囲。offset 補正しないときは曲の timelag の中央値からの差で判定する
+  # 楽譜の offset 補正 (nnsvs の offset_correction_mode と同じ)
+  # - keep_global_median: segment ごとのずれのうち DB 全体の中央値からの残差だけ補正する
+  #   (歌い手の系統的な先行は timelag の目標に残す)
+  # - segment: segment ごとのずれをすべて補正する (nnsvs の旧既定。歌い手の先行も消える)
+  # - none: 補正しない
+  offset_correction_mode: keep_global_median
+  global_offset_correction: false # segment のみ。true: 曲単位で補正する
+  offset_correction_threshold: 0.01 # [s] segment のみ。曲全体のずれがこれより大きいときだけ補正する
+  # |timelag - 補正後に残る系統的なずれ (DB または曲の中央値)| [frame (5 ms)] の許容範囲
   allowed_range: [-20, 19]
   allowed_range_rest: [-40, 39] # 休符の |timelag| の許容範囲
 

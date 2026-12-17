@@ -6,7 +6,8 @@ timelag とか duration とか acoustic の学習用フォルダにコピーす�
 あと音声ファイルを切断する。
 
 timelag 用データは nnsvs (recipes/_common/no2/utils/finalize_lab.py) と同様に、
-音符の開始位置だけを残し、許容範囲外の timelag を除外する (楽譜の offset 補正は既定 off)。
+音符の開始位置だけを残し、楽譜の offset を補正して (既定: DB 中央値からの残差だけ)、
+許容範囲外の timelag を除外する。
 有効な音符が少ない segment は全 model の学習から除外する。
 """
 
@@ -30,6 +31,22 @@ from tqdm.contrib.concurrent import process_map
 with warnings.catch_warnings():
     warnings.simplefilter('ignore')
     from pydub import AudioSegment
+
+
+def lab_shift_score(path_lab: str | Path, offset: int) -> None:
+    """
+    楽譜ラベルを音声 (offset で切り出した) の時刻にそろえる。先頭の音素の開始は 0 にする。
+    nnsvs の util.shift_score と同じ。先頭の音素が音声より前に終わる場合は自身の先頭でそろえる。
+    ファイルは上書きする。
+    """
+    label = up.label.load(path_lab)
+    if label[0].end - offset <= 0:
+        offset = label[0].start
+    for phoneme in label:
+        phoneme.start -= offset
+        phoneme.end -= offset
+    label[0].start = 0
+    label.write(path_lab)
 
 
 def lab_fix_offset(path_lab: str | Path) -> None:
@@ -127,7 +144,8 @@ def prepare_data_for_timelag_models(
     timelag モデル用にラベルファイルを用意する。
 
     filter_config['enable'] が true のときは nnsvs と同様に音符の先頭だけを残し、
-    外れ値を除外する。offset 補正は filter_config['offset_correction'] が true のときだけする。false のときは全音素をそのまま複製する (旧挙動)。
+    楽譜の offset 補正 (filter_config['offset_correction_mode']) と外れ値の除外をする。
+    false のときは全音素をそのまま複製する (旧挙動)。
     returns: 有効な音符が少なく学習から除外する segment 名のリスト
     """
     label_phone_align_dir = f'{timelag_dir}/label_phone_align'
@@ -144,13 +162,24 @@ def prepare_data_for_timelag_models(
             copy(path_score, f'{label_phone_score_dir}/{basename(path_score)}')
         return []
 
-    use_offset_correction = bool(filter_config.get('offset_correction', False))
+    mode = str(filter_config.get('offset_correction_mode', 'keep_global_median'))
+    if mode not in ('segment', 'keep_global_median', 'none'):
+        raise ValueError(f'Unknown offset_correction_mode: {mode}')
     threshold = float(filter_config.get('offset_correction_threshold', 0.01))
     use_global = bool(filter_config.get('global_offset_correction', False))
     allowed_range = filter_config.get('allowed_range', [-20, 19])
     allowed_range_rest = filter_config.get('allowed_range_rest', [-40, 39])
 
-    # 曲全体の offset (休符を除く)。中央値は補正しないときの外れ値判定の中心にする
+    pairs = [
+        (hts.load(path_align), hts.load(path_score))
+        for path_align, path_score in zip(
+            full_align_round_seg_files, full_score_round_seg_files, strict=True
+        )
+    ]
+    # segment ごとの offset (音符開始のずれの平均) と、その DB 全体の中央値
+    seg_offsets = [_mean_offset(_trim_sil_and_pau(a), _trim_sil_and_pau(s)) for a, s in pairs]
+    db_median = int(round(float(np.median(seg_offsets)) / 50000) * 50000)
+    # 曲全体の offset と中央値 (休符を除く)
     global_offsets: dict[str, int] = {}
     global_medians: dict[str, int] = {}
     for path_align in natsorted(glob(f'{out_dir}/full_align_round/*.lab')):
@@ -162,26 +191,24 @@ def prepare_data_for_timelag_models(
 
     black_list = []
     n_valid_total, n_total = 0, 0
-    print(f'Filtering timelag labels (offset correction: {use_offset_correction})')
-    for path_align, path_score in tqdm(
-        zip(full_align_round_seg_files, full_score_round_seg_files, strict=True)
+    print(
+        f'Filtering timelag labels (offset_correction_mode: {mode}, '
+        f'DB median offset: {db_median * 1e-7:.3f} s)'
+    )
+    for path_align, (lab_align, lab_score), seg_offset in tqdm(
+        zip(full_align_round_seg_files, pairs, seg_offsets, strict=True)
     ):
         name = splitext(basename(path_align))[0]
         songname = name.rsplit('__seg', 1)[0]
         global_offset = global_offsets[songname]
-        lab_align = hts.load(path_align)
-        lab_score = hts.load(path_score)
-        # 曲全体のずれが大きいときだけ補正する。nnsvs の既定 (segment 単位、0.01 s) では
-        # 歌い手の系統的なずれ (子音の先行など) も消えるため、既定では補正しない。
-        if use_offset_correction and abs(global_offset * 1e-7) > threshold:
-            offset = (
-                global_offset
-                if use_global
-                else _mean_offset(_trim_sil_and_pau(lab_align), _trim_sil_and_pau(lab_score))
-            )
-            center = 0
+        # offset: 楽譜に足す補正量、center: 外れ値判定の中心 (補正後に残る系統的なずれ)
+        if mode == 'keep_global_median':
+            # nnsvs と同じ。DB 中央値からの残差だけ補正し、歌い手の先行 (中央値) は残す
+            offset, center = seg_offset - db_median, db_median
+        elif mode == 'segment' and abs(global_offset * 1e-7) > threshold:
+            # nnsvs の旧既定。segment ごとの平均を補正する (歌い手の先行も消える)
+            offset, center = (global_offset if use_global else seg_offset), 0
         else:
-            # 補正しないときは歌い手の系統的なずれ (曲の中央値) を中心に外れ値を判定する
             offset, center = 0, global_medians[songname]
         lab_align, lab_score, n_valid, n_notes = filter_timelag_labels(
             lab_align, lab_score, offset, allowed_range, allowed_range_rest, center
@@ -280,12 +307,16 @@ def prepare_data_for_acoustic_models(
         copy(path_lab_in, path_lab_out)
         lab_fix_offset(path_lab_out)
 
-    # 楽譜から生成したフルラベルファイルを複製
+    # 楽譜から生成したフルラベルファイルを複製する。
+    # 音声の切り出し位置 (align の先頭) にそろえる (score 自身の先頭でそろえると、先頭の休符の
+    # 長さの差だけ全音符がずれる)
     print('Copying full_score_round_seg files')
-    for path_lab_in in tqdm(full_score_round_seg_files):
+    for path_align, path_lab_in in tqdm(
+        zip(full_align_round_seg_files, full_score_round_seg_files, strict=True)
+    ):
         path_lab_out = f'{label_phone_score_dir}/{basename(path_lab_in)}'
         copy(path_lab_in, path_lab_out)
-        lab_fix_offset(path_lab_out)
+        lab_shift_score(path_lab_out, up.label.load(path_align)[0].start)
 
 
 def main(path_config_yaml: str | Path) -> None:
