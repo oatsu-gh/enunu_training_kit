@@ -75,19 +75,28 @@ def split_label_objects(
     max_pause_duration: float,  # sec
     max_segment_length: float,  # sec
     pauses: list[str] | None = None,
+    min_segment_length: float | None = None,  # sec
+    split_pause_duration: float = 0.1,  # sec
 ) -> tuple[list[Label], list[Label], list[Label], list[Label]]:
     """ラベルを休符で分割する。
 
-    休符の長さが一定以上の場合は必ず分割し、その休符を除去する。
-    その後、休符の出現回数ごとに再度分割する。
+    休符の長さが max_pause_duration より長い場合は必ず分割し、その休符を除去する。
+    min_segment_length を指定した場合は nnsvs (recipes/_common/no2 の segment_labels) と同様に、
+    セグメントが min_segment_length 以上になったら split_pause_duration 以上の休符で分割する。
+    最後のセグメントが短い場合は直前のセグメントに結合する。長さは nnsvs と同じく mono_align で測る。
+    min_segment_length が None の場合は mono_score の長さで max_segment_length を超えないように
+    結合する (旧挙動)。
+    各セグメントは先頭の休符を含む。
     """
     # 休符扱いの音素一覧
     if pauses is None:
         pauses = ['pau', 'sil']
 
-    # max_pause_duration と max_segment_length の単位をLABファイル用に換算する。
+    # 秒を LAB の単位 (100ns) に換算する。
     max_pause_duration *= 1e7
     max_segment_length *= 1e7
+    min_length = None if min_segment_length is None else min_segment_length * 1e7
+    split_pause_duration *= 1e7
 
     # 各LABファイルの音素数が一致するか、最初と最後の音素が休符であるかを確認する。
     phoneme_counts = [
@@ -104,72 +113,67 @@ def split_label_objects(
     if mono_score_label[-1].symbol not in pauses:
         raise ValueError(f'最後の音素が休符ではありません: {mono_score_label[-1].symbol}')
 
-    # 毎休符で分割したLabelのリストを作成する。
-    (
-        l_short_mono_score_segments,
-        l_short_full_score_segments,
-        l_short_mono_align_segments,
-        l_short_full_align_segments,
-    ) = _segment_labels_at_pause(
-        mono_score_label, full_score_label, mono_align_label, full_align_label, pauses
+    # 毎休符で分割した (mono_score, full_score, mono_align, full_align) のリスト
+    short_segments = list(
+        zip(
+            *_segment_labels_at_pause(
+                mono_score_label, full_score_label, mono_align_label, full_align_label, pauses
+            ),
+            strict=True,
+        )
     )
 
-    # 各ラベルの分割後のリストを初期化
-    l_mono_score_segments = []
-    l_full_score_segments = []
-    l_mono_align_segments = []
-    l_full_align_segments = []
+    def _length(seg: Label, skip_pause: bool = True) -> float:
+        """セグメント長 [100ns]。skip_pause: 先頭の休符を除く"""
+        if skip_pause and len(seg) > 0 and seg[0].symbol in pauses:
+            seg = seg[1:]
+        return sum(ph.duration for ph in seg)
 
-    # 結合用のラベルを初期化
-    current_mono_score_seg = Label()
-    current_full_score_seg = Label()
-    current_mono_align_seg = Label()
-    current_full_align_seg = Label()
-
-    for (short_mono_score_seg, short_full_score_seg, short_mono_align_seg, short_full_align_seg) in zip(
-        l_short_mono_score_segments, l_short_full_score_segments, l_short_mono_align_segments, l_short_full_align_segments, strict=False
-    ):  # fmt: skip
-        # 現在のセグメントの長さを計算する。
-        current_segment_length = sum(ph.duration for ph in current_mono_score_seg)
+    # 長さを測るラベル (0: mono_score, 2: mono_align)
+    r = 0 if min_length is None else 2
+    # 分割後のセグメント (4 種のラベルの組) のリスト
+    segments: list[list[Label]] = []
+    current: list[Label] = [Label() for _ in range(4)]
+    current_after_long_pause = True
+    for short in short_segments:
+        pause_duration = short[r][0].duration
+        current_length = _length(current[r])  # nnsvs の min_duration と比べる長さ
+        short_length = _length(short[r], skip_pause=False)
         # 開始の休符が基準より長い場合は、休符を除去してセグメントを新規作成する。
-        if short_mono_score_seg[0].duration > max_pause_duration:
-            # セグメントが空の場合はセグメント追加をスキップする。
-            if len(current_mono_score_seg) > 0:
-                l_mono_score_segments.append(current_mono_score_seg)
-                l_full_score_segments.append(current_full_score_seg)
-                l_mono_align_segments.append(current_mono_align_seg)
-                l_full_align_segments.append(current_full_align_seg)
-            current_mono_score_seg = short_mono_score_seg[1:]
-            current_full_score_seg = short_full_score_seg[1:]
-            current_mono_align_seg = short_mono_align_seg[1:]
-            current_full_align_seg = short_full_align_seg[1:]
-        # 開始の休符が基準よりも短いがセグメントを結合すると基準長を超える場合は、休符を除去せずにセグメントを新規作成する。
+        if pause_duration > max_pause_duration:
+            new_seg, new_after_long_pause = [lab[1:] for lab in short], True
+        # 十分な長さになった後の休符、または結合すると基準長を超える場合は、休符を残して新規作成する。
         elif (
-            current_segment_length + sum(ph.duration for ph in short_mono_score_seg)
-            > max_segment_length
-        ):
-            # セグメントが空の場合はセグメント追加をスキップする。
-            if len(current_mono_score_seg) > 0:
-                l_mono_score_segments.append(current_mono_score_seg)
-                l_full_score_segments.append(current_full_score_seg)
-                l_mono_align_segments.append(current_mono_align_seg)
-                l_full_align_segments.append(current_full_align_seg)
-            current_mono_score_seg = short_mono_score_seg
-            current_full_score_seg = short_full_score_seg
-            current_mono_align_seg = short_mono_align_seg
-            current_full_align_seg = short_full_align_seg
-        #  開始の休符が基準より短く、セグメントを結合しても基準長を超えない場合はセグメントを延長する。
+            min_length is not None
+            and current_length >= min_length
+            and pause_duration >= split_pause_duration
+        ) or _length(current[r], False) + short_length > max_segment_length:
+            new_seg, new_after_long_pause = list(short), False
+        # それ以外はセグメントを延長する。
         else:
-            current_mono_score_seg.extend(short_mono_score_seg)
-            current_full_score_seg.extend(short_full_score_seg)
-            current_mono_align_seg.extend(short_mono_align_seg)
-            current_full_align_seg.extend(short_full_align_seg)
+            for lab, s in zip(current, short, strict=True):
+                lab.extend(s)
+            continue
+        # セグメントが空の場合はセグメント追加をスキップする。
+        if len(current[0]) > 0:
+            segments.append(current)
+        current, current_after_long_pause = new_seg, new_after_long_pause
+    # 最後のセグメントを追加する。min_segment_length より短い場合は直前のセグメントに結合する。
+    if (
+        min_length is not None
+        and segments
+        and not current_after_long_pause
+        and _length(current[r]) < min_length
+        and _length(segments[-1][r], False) + _length(current[r], False) <= max_segment_length
+    ):
+        for lab, s in zip(segments[-1], current, strict=True):
+            lab.extend(s)
+    else:
+        segments.append(current)
 
-    # 最後のセグメントを追加する
-    l_mono_score_segments.append(current_mono_score_seg)
-    l_full_score_segments.append(current_full_score_seg)
-    l_mono_align_segments.append(current_mono_align_seg)
-    l_full_align_segments.append(current_full_align_seg)
+    l_mono_score_segments, l_full_score_segments, l_mono_align_segments, l_full_align_segments = (
+        [seg[i] for seg in segments] for i in range(4)
+    )
 
     # 各セグメントの音素数が一致しているか確認する。
     for mono_score_seg, full_score_seg, mono_align_seg, full_align_seg in zip(
@@ -224,6 +228,8 @@ def _process_one_song(
             in_full_align_lab,
             max_pause_duration=config['max_pause_duration'],
             max_segment_length=config['max_segment_length'],
+            min_segment_length=config.get('min_segment_length'),
+            split_pause_duration=config.get('split_pause_duration', 0.1),
         )
     )
 
