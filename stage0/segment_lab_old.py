@@ -234,7 +234,7 @@ def process_label_file(
     songname = splitext(basename(path))[0]
 
     # ファイルタイプに応じてラベルをロード
-    label = up.hts.load(path) if file_type.startswith('full') else up.label.load(path)
+    label = up.hts.load(str(path)) if file_type.startswith('full') else up.label.load(path)
 
     # セグメント化と保存
     for idx, segment in enumerate(split_label(label, mode, frequency)):
