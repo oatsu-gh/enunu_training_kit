@@ -23,13 +23,13 @@ dependencies = [
     "hydra-core<1.4",
     "tensorboard<3",
     "tensorflow; python_version < '3.15'",  # no wheels for Python 3.15 yet
-    # Specific branch
+    # pkg_resources -> importlib.resources fork (PyPI 版は未対応)
     "pysptk @ git+https://github.com/oatsu-gh/pysptk@enunu-python312",
     "nnmnkwii @ git+https://github.com/oatsu-gh/nnmnkwii@enunu-python312",
     # nnsvs dev: llsm, nucleus timing, early stopping, in_ph_* from hed, wavehax
     "nnsvs[llsm] @ git+https://github.com/oatsu-gh/nnsvs@dev",
-    "parallel_wavegan @ git+https://github.com/oatsu-gh/ParallelWaveGAN@enunu-python312",
-    "usfgan @ git+https://github.com/oatsu-gh/HN-UnifiedSourceFilterGAN@enunu-python312",
+    "parallel_wavegan @ git+https://github.com/oatsu-gh/ParallelWaveGAN@dev",
+    "usfgan @ git+https://github.com/oatsu-gh/HN-UnifiedSourceFilterGAN@nnsvs-etk",
     # LLSM features (GPL-3, built from C sources)
     "pyllsm2 @ git+https://github.com/oatsu-gh/pyllsm2@dev",
     # Wavehax vocoder (nnsvs fork)
