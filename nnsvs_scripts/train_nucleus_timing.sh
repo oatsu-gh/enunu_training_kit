@@ -33,6 +33,7 @@ xrun $PYTHON_EXE -m nnsvs.bin.train --config-dir conf/train/nucleus_timing \
     model=$nucleus_timing_model \
     train=${nucleus_timing_train:-etk_nucleus_timing_earlystop} \
     data=${nucleus_timing_data:-etk_nucleus_timing} \
+    data.num_workers=${train_num_workers:-0} \
     model.netG.in_dim=$nucleus_timing_in_dim \
     data.train_no_dev.in_dir=$dump_norm_dir/$train_set/in_nucleus_timing/ \
     data.train_no_dev.out_dir=$dump_norm_dir/$train_set/out_nucleus_timing/ \

@@ -98,6 +98,10 @@ trajectory_smoothing_cutoff: 50
 # NOTE: *_model: model definition, *_train: general train configs,
 # *_data: data configs (e.g., batch size)
 
+# DataLoader workers of timelag / duration / nucleus_timing / acoustic training.
+# empty: 2 on Linux / macOS, 0 on Windows (bat)
+train_num_workers:
+
 timelag_model: etk_timelag_vp_mdn
 timelag_train: etk_timelag_schedulefree_earlystop
 timelag_data: etk_timelag

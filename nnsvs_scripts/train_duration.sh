@@ -29,6 +29,7 @@ dim_args=$($PYTHON_EXE utils/model_dim_overrides.py conf/train/duration/model/${
 
 xrun $PYTHON_EXE -m nnsvs.bin.train $ext $hydra_opt \
     model=$duration_model train=$duration_train data=$duration_data $dim_args \
+    data.num_workers=${train_num_workers:-0} \
     ++data.question_path=$question_path \
     data.train_no_dev.in_dir=$dump_norm_dir/$train_set/in_duration/ \
     data.train_no_dev.out_dir=$dump_norm_dir/$train_set/out_duration/ \

@@ -43,6 +43,15 @@ elif [ "${feature_type:-world}" != world ]; then
     exit 1
 fi
 
+# DataLoader workers of timelag / duration / nucleus_timing / acoustic training
+# empty: 2 (Linux, macOS) / 0 (Windows Git Bash, used by the bat files)
+if [ -z "${train_num_workers:-}" ]; then
+    case "$(uname -s)" in
+    MINGW* | MSYS* | CYGWIN*) train_num_workers=0 ;;
+    *) train_num_workers=2 ;;
+    esac
+fi
+
 train_set="train_no_dev"
 dev_set="dev"
 eval_set="eval"
