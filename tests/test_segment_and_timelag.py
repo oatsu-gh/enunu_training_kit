@@ -3,7 +3,7 @@
 from nnmnkwii.io import hts
 from utaupy.label import Label, Phoneme
 
-from stage0.finalize_lab_and_wav import filter_timelag_labels
+from stage0.finalize_lab_and_wav import filter_timelag_labels, score_ends_before_audio
 from stage0.segment_lab import split_label_objects, split_label_objects_at_rests
 
 
@@ -89,3 +89,11 @@ def test_filter_timelag_labels() -> None:
     assert (n_valid, n_notes) == (2, 3)
     assert list(lab_score.start_times) == [100 * ms, 300 * ms]
     assert list(lab_align.start_times) == [80 * ms, 300 * ms]
+
+
+def test_score_ends_before_audio() -> None:
+    score = _label([('pau', 1.0), ('a', 1.0)])
+    # 音声の開始 (0.5 s) より後に楽譜の先頭の休符が終わる: 通常
+    assert not score_ends_before_audio(score, 5_000_000)
+    # 先頭の休符が音声の開始以前に終わる: lab_shift_score がフォールバックする
+    assert score_ends_before_audio(score, 10_000_000)

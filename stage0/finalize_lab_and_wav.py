@@ -36,17 +36,23 @@ with warnings.catch_warnings():
 def lab_shift_score(path_lab: str | Path, offset: int) -> None:
     """
     楽譜ラベルを音声 (offset で切り出した) の時刻にそろえる。先頭の音素の開始は 0 にする。
-    nnsvs の util.shift_score と同じ。先頭の音素が音声より前に終わる場合は自身の先頭でそろえる。
+    nnsvs の util.shift_score と同じ。先頭の音素が音声より前に終わる場合は自身の先頭でそろえる
+    (楽譜と音声のずれが消えるので、main で警告して学習から除外する)。
     ファイルは上書きする。
     """
     label = up.label.load(path_lab)
-    if label[0].end - offset <= 0:
+    if score_ends_before_audio(label, offset):
         offset = label[0].start
     for phoneme in label:
         phoneme.start -= offset
         phoneme.end -= offset
     label[0].start = 0
     label.write(path_lab)
+
+
+def score_ends_before_audio(label: up.label.Label, offset: int) -> bool:
+    """楽譜の先頭の音素が音声の開始 (offset) 以前に終わるか。lab_shift_score のフォールバック条件。"""
+    return label[0].end - offset <= 0
 
 
 def lab_fix_offset(path_lab: str | Path) -> None:
@@ -330,6 +336,24 @@ def main(path_config_yaml: str | Path) -> None:
     full_align_round_seg_files = natsorted(glob(f'{out_dir}/full_align_round_seg/*.lab'))
     full_score_round_seg_files = natsorted(glob(f'{out_dir}/full_score_round_seg/*.lab'))
     wav_files = natsorted(glob(f'{out_dir}/wav/*.wav', recursive=True))
+
+    # 楽譜の先頭の音素が音声の開始以前に終わる segment は、lab_shift_score が楽譜自身の先頭で
+    # そろえるため楽譜と音声のずれ (lag) が消える。timelag の目標として不正なので除外する
+    # (学習 list は全 model 共通なので、black_list と同じく全 model から除外する)
+    kept = []
+    for path_align, path_score in zip(
+        full_align_round_seg_files, full_score_round_seg_files, strict=True
+    ):
+        if score_ends_before_audio(up.label.load(path_score), up.label.load(path_align)[0].start):
+            name = splitext(basename(path_align))[0]
+            print(
+                f'WARNING: {name}: the first score phoneme ends before the audio starts; '
+                'excluded from training (the score-audio lag would be lost).'
+            )
+        else:
+            kept.append((path_align, path_score))
+    full_align_round_seg_files = [a for a, _ in kept]
+    full_score_round_seg_files = [s for _, s in kept]
 
     # フルラベルをtimelag用のフォルダに保存する。
     print('Preparing data for timelag models')
