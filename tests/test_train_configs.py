@@ -53,3 +53,28 @@ def test_acoustic_train_config() -> None:
         ['train=etk_acoustic_schedulefree_earlystop'],
     )
     assert config.train.early_stopping.patience == 30
+
+
+@pytest.mark.parametrize(
+    'name',
+    sorted(
+        p.stem
+        for p in (KIT_ROOT / 'conf' / 'train_acoustic' / 'model').glob('etk_*.yaml')
+        if 'embed_dim: 256' in p.read_text(encoding='utf-8')
+    ),
+)
+def test_acoustic_phoneme_embedding(name: str) -> None:
+    # in_ph_*_idx (null) を hed から求めて、phoneme embedding 付きの model を作れること
+    import logging
+
+    from hydra.utils import instantiate
+    from nnsvs.phoneme_embedding import resolve_in_ph_indices
+    from omegaconf import DictConfig, OmegaConf
+
+    path = KIT_ROOT / 'conf' / 'train_acoustic' / 'model' / f'{name}.yaml'
+    config = OmegaConf.load(path)
+    assert isinstance(config, DictConfig)
+    hed = str(KIT_ROOT / CONFIG['question_path'])
+    assert resolve_in_ph_indices(config, hed, logging.getLogger(__name__)) is not None
+    model = instantiate(config.netG)
+    assert sum(p.numel() for p in model.parameters()) > 0

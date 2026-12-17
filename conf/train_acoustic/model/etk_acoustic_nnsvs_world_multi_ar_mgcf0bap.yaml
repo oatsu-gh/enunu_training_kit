@@ -67,10 +67,10 @@ netG:
     in_dim: 282 # NOTE: adjusted to the hed file by utils/model_dim_overrides.py
     # out_dim must be equal to the dimension of log-F0
     out_dim: 1
-    in_ph_start_idx: 0 # unused (embed_dim is null; nnsvs needs ints)
-    in_ph_end_idx: 0 # unused (embed_dim is null; nnsvs needs ints)
+    in_ph_start_idx: null # computed from the hed file (data.question_path)
+    in_ph_end_idx: null # computed from the hed file (data.question_path)
     # set to null to disable phoneme embedding
-    embed_dim: null
+    embed_dim: 256
     ff_hidden_dim: 256
     conv_hidden_dim: 128
     lstm_hidden_dim: 64
@@ -102,10 +102,10 @@ netG:
     in_dim: 283 # (x, lf0) # NOTE: adjusted to the hed file by utils/model_dim_overrides.py
     # out_dim must be equal to the dimension of MGC
     out_dim: 60
-    in_ph_start_idx: 0 # unused (embed_dim is null; nnsvs needs ints)
-    in_ph_end_idx: 0 # unused (embed_dim is null; nnsvs needs ints)
+    in_ph_start_idx: null # computed from the hed file (data.question_path)
+    in_ph_end_idx: null # computed from the hed file (data.question_path)
     # set to null to disable phoneme embedding
-    embed_dim: null
+    embed_dim: 256
     ff_hidden_dim: 1024
     conv_hidden_dim: 512
     lstm_hidden_dim: 256
@@ -132,10 +132,10 @@ netG:
     # in_dim must be equal to netG.in_dim + dimension of log-F0
     in_dim: 283 # (x, lf0) # NOTE: adjusted to the hed file by utils/model_dim_overrides.py
     out_dim: 5
-    in_ph_start_idx: 0 # unused (embed_dim is null; nnsvs needs ints)
-    in_ph_end_idx: 0 # unused (embed_dim is null; nnsvs needs ints)
+    in_ph_start_idx: null # computed from the hed file (data.question_path)
+    in_ph_end_idx: null # computed from the hed file (data.question_path)
     # set to null to disable phoneme embedding
-    embed_dim: null
+    embed_dim: 256
     ff_hidden_dim: 1024
     conv_hidden_dim: 512
     lstm_hidden_dim: 256
@@ -160,10 +160,10 @@ netG:
   vuv_model:
     _target_: nnsvs.model.FFConvLSTM
     in_dim: 343 # (x, lf0, mgc) # NOTE: adjusted to the hed file by utils/model_dim_overrides.py
-    in_ph_start_idx: 0 # unused (embed_dim is null; nnsvs needs ints)
-    in_ph_end_idx: 0 # unused (embed_dim is null; nnsvs needs ints)
+    in_ph_start_idx: null # computed from the hed file (data.question_path)
+    in_ph_end_idx: null # computed from the hed file (data.question_path)
     # set to null to disable phoneme embedding
-    embed_dim: null
+    embed_dim: 256
     ff_hidden_dim: 256
     conv_hidden_dim: 128
     lstm_hidden_dim: 64
