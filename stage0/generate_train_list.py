@@ -7,7 +7,8 @@ data/list/eval.list
 data/list/dev.list
 data/list/train.list
 
-全ファイルから12個おきにevalとdevに入れる。dev以外の全ファイルをtrainに入れる。
+config の list_by (song: 曲単位、segment: segment 単位) で 11 個おきに dev、22 個おきに eval に入れ、
+残りを train に入れる。
 """
 
 from glob import glob
@@ -118,18 +119,13 @@ def generate_train_list(out_dir: Path, interval: int, select_by: str = 'segment'
     print(f'Generate train list: interval = {interval}')
 
     if select_by == 'segment':
-        generate_train_list_by_segment(out_dir, interval)
-    elif select_by == 'song':
-        generate_train_list_by_song(out_dir, interval)
-    else:
-        raise ValueError(f'Unknown select_by value: {select_by}')
-
-    if select_by == 'segment':
         utt_list, dev_list, eval_list, train_list = generate_train_list_by_segment(
             out_dir, interval
         )
     elif select_by == 'song':
         utt_list, dev_list, eval_list, train_list = generate_train_list_by_song(out_dir, interval)
+    else:
+        raise ValueError(f'Unknown select_by value: {select_by}')
 
     # すべてのリストの要素が 1以上であることを確認する
     if not dev_list:
@@ -185,7 +181,8 @@ def main(path_config_yaml: str | Path) -> None:
     with open(path_config_yaml, encoding='utf-8') as fy:
         config = yaml.safe_load(fy)
     out_dir = Path(expanduser(config['out_dir']))
-    generate_train_list(out_dir, interval=11, select_by='segment')
+    # song: 同じ曲の segment を dev と train に分けない (dev loss が楽観的になるのを防ぐ)
+    generate_train_list(out_dir, interval=11, select_by=config.get('list_by') or 'song')
 
 
 if __name__ == '__main__':

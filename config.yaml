@@ -26,7 +26,7 @@ sample_rate: 48000
 exclude_songs: []
 
 ## dev / train_no_dev / eval split rule
-list_by: segment # default: segment ("segment" or "song")
+list_by: song # default: song ("song" or "segment"). segment: 同じ曲の segment が dev と train に分かれる
 
 ### Utaupy related settings.
 ## Utaupy table path
