@@ -43,14 +43,10 @@ elif [ "${feature_type:-world}" != world ]; then
     exit 1
 fi
 
-# DataLoader workers of timelag / duration / nucleus_timing / acoustic training
-# empty: 2 (Linux, macOS) / 0 (Windows Git Bash, used by the bat files)
-if [ -z "${train_num_workers:-}" ]; then
-    case "$(uname -s)" in
-    MINGW* | MSYS* | CYGWIN*) train_num_workers=0 ;;
-    *) train_num_workers=2 ;;
-    esac
-fi
+# DataLoader workers of timelag / duration / nucleus_timing / acoustic training (empty: 0)
+# NOTE: Python 3.14+ starts workers by forkserver at every epoch (about 4 s per loader),
+# which makes the small timing models 10-60 times slower per epoch.
+train_num_workers=${train_num_workers:-0}
 
 train_set="train_no_dev"
 dev_set="dev"

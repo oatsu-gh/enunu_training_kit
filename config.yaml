@@ -126,8 +126,9 @@ trajectory_smoothing_cutoff: 50
 # NOTE: *_model: model definition, *_train: general train configs,
 # *_data: data configs (e.g., batch size)
 
-# DataLoader workers of timelag / duration / nucleus_timing / acoustic training.
-# empty: 2 on Linux / macOS, 0 on Windows (bat)
+# DataLoader workers of timelag / duration / nucleus_timing / acoustic training (empty: 0).
+# 0 is the fastest for the timing models: Python 3.14+ restarts the workers by forkserver
+# at every epoch (timelag smoke: 0.15 s/epoch with 0, 9 s/epoch with 2).
 train_num_workers:
 
 timelag_model: etk_timelag_vp_mdn
