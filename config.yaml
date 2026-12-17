@@ -69,7 +69,8 @@ timelag_label_filter:
   offset_correction: false
   global_offset_correction: false # true: 曲単位、false: segment 単位で補正する
   offset_correction_threshold: 0.01 # [s] 曲全体のずれがこれより大きいときだけ補正する
-  allowed_range: [-20, 19] # |timelag| [frame (5 ms)] の許容範囲
+  # |timelag| [frame (5 ms)] の許容範囲。offset 補正しないときは曲の timelag の中央値からの差で判定する
+  allowed_range: [-20, 19]
   allowed_range_rest: [-40, 39] # 休符の |timelag| の許容範囲
 
 ## Label boundary refinement before training (requires pyllsm2)

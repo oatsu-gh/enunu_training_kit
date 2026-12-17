@@ -75,12 +75,15 @@ def _get_note_indices(lab: hts.HTSLabelFile) -> list[int]:
     return [0] + [i for i in range(1, len(lab)) if starts[i] != starts[i - 1]]
 
 
-def _mean_offset(lab_align: hts.HTSLabelFile, lab_score: hts.HTSLabelFile) -> int:
-    """音符開始時刻の平均のずれ [100ns] (5 ms 単位に丸める)"""
+def _mean_offset(
+    lab_align: hts.HTSLabelFile, lab_score: hts.HTSLabelFile, median: bool = False
+) -> int:
+    """音符開始時刻の平均 (median: 中央値) のずれ [100ns] (5 ms 単位に丸める)"""
     note_indices = _get_note_indices(lab_score)
     onset_align = np.asarray(lab_align.start_times)[note_indices]
     onset_score = np.asarray(lab_score.start_times)[note_indices]
-    return int(round((onset_align - onset_score).mean() / 50000) * 50000)
+    lag = onset_align - onset_score
+    return int(round((np.median(lag) if median else lag.mean()) / 50000) * 50000)
 
 
 def filter_timelag_labels(
@@ -89,10 +92,12 @@ def filter_timelag_labels(
     offset: int,
     allowed_range: list[int],
     allowed_range_rest: list[int],
+    center: int = 0,
 ) -> tuple[hts.HTSLabelFile, hts.HTSLabelFile, int, int]:
     """timelag 用に音符の先頭だけを残し、楽譜を offset だけずらして、許容範囲外を除く。
 
-    nnsvs の finalize_lab.py と同じ処理。allowed_range は |timelag| [frame (5 ms)] の範囲。
+    nnsvs の finalize_lab.py と同じ処理。allowed_range は |timelag - center| [frame (5 ms)] の
+    範囲。center [100ns] は外れ値の判定だけに使う (学習の目標は変えない)。
     returns: (align, score, 有効な音符数, 全音符数)
     """
     lab_align = _trim_sil_and_pau(lab_align)
@@ -104,7 +109,7 @@ def filter_timelag_labels(
     onset_score = np.asarray(lab_score.start_times)[note_indices]
     valid = []
     for idx, a, b in zip(note_indices, onset_align, onset_score, strict=True):
-        lag = abs(a - b) / 50000
+        lag = abs(a - b - center) / 50000
         lo, hi = allowed_range_rest if _is_silence(lab_score.contexts[idx]) else allowed_range
         if lo <= lag <= hi:
             valid.append(idx)
@@ -145,13 +150,15 @@ def prepare_data_for_timelag_models(
     allowed_range = filter_config.get('allowed_range', [-20, 19])
     allowed_range_rest = filter_config.get('allowed_range_rest', [-40, 39])
 
-    # 曲全体の offset (休符を除く)
+    # 曲全体の offset (休符を除く)。中央値は補正しないときの外れ値判定の中心にする
     global_offsets: dict[str, int] = {}
+    global_medians: dict[str, int] = {}
     for path_align in natsorted(glob(f'{out_dir}/full_align_round/*.lab')):
         songname = splitext(basename(path_align))[0]
         lab_align = _remove_sil_and_pau(hts.load(path_align))
         lab_score = _remove_sil_and_pau(hts.load(f'{out_dir}/full_score_round/{songname}.lab'))
         global_offsets[songname] = _mean_offset(lab_align, lab_score)
+        global_medians[songname] = _mean_offset(lab_align, lab_score, median=True)
 
     black_list = []
     n_valid_total, n_total = 0, 0
@@ -160,7 +167,8 @@ def prepare_data_for_timelag_models(
         zip(full_align_round_seg_files, full_score_round_seg_files, strict=True)
     ):
         name = splitext(basename(path_align))[0]
-        global_offset = global_offsets[name.rsplit('__seg', 1)[0]]
+        songname = name.rsplit('__seg', 1)[0]
+        global_offset = global_offsets[songname]
         lab_align = hts.load(path_align)
         lab_score = hts.load(path_score)
         # 曲全体のずれが大きいときだけ補正する。nnsvs の既定 (segment 単位、0.01 s) では
@@ -171,10 +179,12 @@ def prepare_data_for_timelag_models(
                 if use_global
                 else _mean_offset(_trim_sil_and_pau(lab_align), _trim_sil_and_pau(lab_score))
             )
+            center = 0
         else:
-            offset = 0
+            # 補正しないときは歌い手の系統的なずれ (曲の中央値) を中心に外れ値を判定する
+            offset, center = 0, global_medians[songname]
         lab_align, lab_score, n_valid, n_notes = filter_timelag_labels(
-            lab_align, lab_score, offset, allowed_range, allowed_range_rest
+            lab_align, lab_score, offset, allowed_range, allowed_range_rest, center
         )
         n_valid_total += n_valid
         n_total += n_notes
