@@ -6,7 +6,7 @@ timelag とか duration とか acoustic の学習用フォルダにコピーす�
 あと音声ファイルを切断する。
 
 timelag 用データは nnsvs (recipes/_common/no2/utils/finalize_lab.py) と同様に、
-音符の開始位置だけを残し、楽譜の offset を補正して、許容範囲外の timelag を除外する。
+音符の開始位置だけを残し、許容範囲外の timelag を除外する (楽譜の offset 補正は既定 off)。
 有効な音符が少ない segment は全 model の学習から除外する。
 """
 
@@ -122,7 +122,7 @@ def prepare_data_for_timelag_models(
     timelag モデル用にラベルファイルを用意する。
 
     filter_config['enable'] が true のときは nnsvs と同様に音符の先頭だけを残し、
-    offset 補正と外れ値の除外をする。false のときは全音素をそのまま複製する (旧挙動)。
+    外れ値を除外する。offset 補正は filter_config['offset_correction'] が true のときだけする。false のときは全音素をそのまま複製する (旧挙動)。
     returns: 有効な音符が少なく学習から除外する segment 名のリスト
     """
     label_phone_align_dir = f'{timelag_dir}/label_phone_align'
@@ -139,6 +139,7 @@ def prepare_data_for_timelag_models(
             copy(path_score, f'{label_phone_score_dir}/{basename(path_score)}')
         return []
 
+    use_offset_correction = bool(filter_config.get('offset_correction', False))
     threshold = float(filter_config.get('offset_correction_threshold', 0.01))
     use_global = bool(filter_config.get('global_offset_correction', False))
     allowed_range = filter_config.get('allowed_range', [-20, 19])
@@ -154,7 +155,7 @@ def prepare_data_for_timelag_models(
 
     black_list = []
     n_valid_total, n_total = 0, 0
-    print('Filtering timelag labels (offset correction and outlier removal)')
+    print(f'Filtering timelag labels (offset correction: {use_offset_correction})')
     for path_align, path_score in tqdm(
         zip(full_align_round_seg_files, full_score_round_seg_files, strict=True)
     ):
@@ -162,8 +163,9 @@ def prepare_data_for_timelag_models(
         global_offset = global_offsets[name.rsplit('__seg', 1)[0]]
         lab_align = hts.load(path_align)
         lab_score = hts.load(path_score)
-        # 曲全体のずれが大きいときだけ補正する
-        if abs(global_offset * 1e-7) > threshold:
+        # 曲全体のずれが大きいときだけ補正する。nnsvs の既定 (segment 単位、0.01 s) では
+        # 歌い手の系統的なずれ (子音の先行など) も消えるため、既定では補正しない。
+        if use_offset_correction and abs(global_offset * 1e-7) > threshold:
             offset = (
                 global_offset
                 if use_global
