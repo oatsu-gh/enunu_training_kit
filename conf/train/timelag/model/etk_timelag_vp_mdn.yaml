@@ -6,9 +6,11 @@ netG:
   _target_: nnsvs.model.VariancePredictor
   in_dim: 278 # NOTE: adjusted to the dump by utils/model_dim_overrides.py
   out_dim: 1
-  hidden_dim: 32 # nnsvs jp_dev_48k_nodyn (old etk: 256 x 2, dropout 0.6)
-  num_layers: 3
-  kernel_size: 3
+  # nnsvs timing redesign (2026-12, 61a04af): 128 x 5, kernel 5, dropout 0.5
+  # (old etk: 256 x 2 dropout 0.6, then 32 x 3)
+  hidden_dim: 128
+  num_layers: 5
+  kernel_size: 5
   dropout: 0.5
   use_mdn: true
   num_gaussians: 4

@@ -1,4 +1,4 @@
-# etk_timelag_schedulefree + early stopping on the dev loss
+# etk_timelag_schedulefree + early stopping on the dev RMSE
 defaults:
   - etk_timelag_schedulefree
   - _self_
@@ -11,5 +11,8 @@ early_stopping:
   patience: 150
   # only an improvement larger than this counts
   min_delta: 0.0
+  # dev metric to monitor (best_loss.pth too): rmse (point-estimate RMSE; the MDN NLL
+  # stops improving before the timing accuracy does) or empty (dev loss)
+  metric: rmse
   # overwrite latest.pth with best_loss.pth at the end
   restore_best: true
