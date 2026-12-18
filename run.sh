@@ -29,6 +29,8 @@ NNSVS_COMMON_ROOT=./nnsvs_scripts # original: $NNSVS_ROOT/recipes/_common/spsvs
 # NO2_ROOT=$NNSVS_ROOT/recipes/_common/no2
 # . $NNSVS_ROOT/utils/yaml_parser.sh || exit 1;
 
+# Validate config.yaml (unknown / duplicate keys, types, missing conf files)
+$PYTHON_EXE utils/check_config.py $CONFIG_PATH || exit 1
 eval $(parse_yaml $CONFIG_PATH "")
 
 # feature_type: llsm overrides the acoustic / synthesis / vocoder settings with llsm_*
@@ -47,6 +49,7 @@ fi
 # NOTE: Python 3.14+ starts workers by forkserver at every epoch (about 4 s per loader),
 # which makes the small timing models 10-60 times slower per epoch.
 train_num_workers=${train_num_workers:-0}
+
 
 train_set="train_no_dev"
 dev_set="dev"
