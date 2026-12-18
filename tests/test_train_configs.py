@@ -38,6 +38,9 @@ def test_default_timing_train_config(module: str, conf_dir: str, key: str) -> No
         assert config.train.feats_criterion == 'laplace'
         assert config.train.optim.optimizer.name == 'Adam'
         assert config.model.netG.out_dim == 2
+    else:
+        # schedule-free: constant learning rate without a scheduler
+        assert config.train.optim.lr_scheduler is None
 
 
 def test_acoustic_train_config() -> None:
@@ -53,6 +56,7 @@ def test_acoustic_train_config() -> None:
         ['train=etk_acoustic_schedulefree_earlystop'],
     )
     assert config.train.early_stopping.patience == 30
+    assert config.train.eval_epoch_interval == 10
 
 
 @pytest.mark.parametrize(

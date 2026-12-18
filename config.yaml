@@ -226,6 +226,8 @@ vocoder_eval_checkpoint:
 # 233-dim src with PSDRES fluctuation statistics (psdres_stats).
 # Without psdres_stats: nnsvs_contrib_llsm_48k / etk_acoustic_nnsvs_llsm_multi_ar_f0 /
 # etk_llsm_wavehax_sr48k
+# Diffusion (hmc and src): llsm_acoustic_model: etk_acoustic_nnsvs_llsm_psdres_stats_multi_ar_f0_diff
+# with llsm_acoustic_train: etk_acoustic_diffusion_schedulefree (step based, no early stopping)
 llsm_acoustic_features: nnsvs_contrib_llsm_48k_psdres_stats
 llsm_acoustic_model: etk_acoustic_nnsvs_llsm_psdres_stats_multi_ar_f0
 llsm_acoustic_train: etk_acoustic_schedulefree_earlystop
