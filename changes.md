@@ -31,7 +31,7 @@
 | ⚠   | acoustic の学習を速くする (CPU の極端に遅い step、eval 間隔、CPU thread 数) | nnsvs 9c9001a, d879442, ebc6fe7, c0baa46 / d2b9dd4, 0582739 | **遅い step の原因**: CPU では可変長の packed LSTM が fused kernel を使えず時刻ごとの loop になり、15 x 1300 frame の batch で 1 step 数百 s (LSTM 単体で 40 倍遅い)。nnsvs の `run_packed_rnn` が CPU では系列ごとに LSTM を回す (出力は同じ、GPU は従来の packed のまま)。smoke の acoustic 1 epoch 1905 → 136 s。`config.yaml` の `cpu_threads` (空: 4) を `OMP_NUM_THREADS` / `MKL_NUM_THREADS` に渡す (torch は既定で全 core を使い、負荷の高い machine では 4 thread 9 s / 24 thread 400 s 超)。acoustic の train config は `eval_epoch_interval: 10` (eval_model の合成を 10 epoch ごと、dev loss は毎 epoch)。nnsvs の Dataset cache は `num_workers: 0` なら Manager ではなく通常の list。AR F0 decoder (zoneout 0) の teacher forcing は 1 回の fused LSTM (出力・勾配は同じ) |
 | ⚠   | 学習前に `config.yaml` を検証する | 8864a17 | `run.sh` の最初に `utils/check_config.py`。未知のキー (近い候補を表示)、重複キー、型・範囲・選択肢の誤り、存在しない conf ファイル (model / train / data / synthesis / hed / table) で停止。`no` / `yes` / `on` / `off` など YAML 1.1 の真偽値は警告 |
 | ⚠   | 楽譜の先頭の音素が音声の開始以前に終わる segment を学習から除外 | f606d9f | `lab_shift_score` が楽譜自身の先頭でそろえて lag が消えるため、警告して全 model から除外する (学習 list は共通)。リツ Ver2.0.2 では 0 件 |
-| ⚠   | timelag model を VP 128 x 5 (kernel 5、dropout 0.5) にし、early stopping を dev RMSE で判定 | d684032 | nnsvs の timing 再設計 (0450a94 / 61a04af) と同じ構成。optimizer は RAdamScheduleFree のまま。**timelag は再学習が必要** |
+| ⚠   | timelag model を VP 128 x 5 (kernel 5、dropout 0.3) にし、early stopping は dev loss (NLL) に戻す (RMSE ES + dropout 0.5 は nit で悪化、CV 母音 MAE 25.5→34) | d684032 | nnsvs 8905d85 と同じ判断。optimizer は RAdamScheduleFree のまま。**timelag は再学習が必要** |
 
 ## 2. 追加機能
 

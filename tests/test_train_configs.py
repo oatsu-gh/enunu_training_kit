@@ -42,7 +42,7 @@ def test_default_timing_train_config(module: str, conf_dir: str, key: str) -> No
         # schedule-free: constant learning rate without a scheduler
         assert config.train.optim.lr_scheduler is None
     if key == 'timelag':
-        assert config.train.early_stopping.metric == 'rmse'
+        assert config.train.early_stopping.get('metric') is None
 
 
 def test_acoustic_train_config() -> None:
