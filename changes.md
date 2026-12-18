@@ -28,6 +28,9 @@
 | ⚠   | acoustic の world / melf0 model で phoneme embedding を有効にした | 058d9a9 | nnsvs dev と同じ `embed_dim: 256`、`in_ph_start_idx` / `in_ph_end_idx` は hed から自動。**既存 checkpoint とは model 形状が変わる** |
 | ⚠   | dev / eval の分割を曲単位にした | f0c46eb | `list_by` (既定 `song`) を読むようにした (従来は設定を無視して segment 単位で、同じ曲の隣の segment が dev と train に分かれていた) |
 | ⚠   | llsm の `prepare_static_features` に V/UV・F0 の設定を移植、`f0_margin_percentile: [1, 99]` を明記 | 5e71ed4 | V/UV 方式名は `vowel_fric_err` (旧名 `fric_eer`) |
+| ⚠   | acoustic の学習を速くする (CPU の極端に遅い step、eval 間隔、CPU thread 数) | nnsvs 9c9001a, ebc6fe7, c0baa46 / d2b9dd4, 0582739 | **遅い step の原因**: CPU では可変長の packed LSTM が fused kernel を使えず時刻ごとの loop になり、15 x 1300 frame の batch で 1 step 数百 s (LSTM 単体で 40 倍遅い)。nnsvs の `run_packed_rnn` が CPU では系列ごとに LSTM を回す (出力は同じ、GPU は従来の packed のまま)。smoke の acoustic 1 epoch 1905 → 136 s。`config.yaml` の `cpu_threads` (空: 4) を `OMP_NUM_THREADS` / `MKL_NUM_THREADS` に渡す (torch は既定で全 core を使い、負荷の高い machine では 4 thread 9 s / 24 thread 400 s 超)。acoustic の train config は `eval_epoch_interval: 10` (eval_model の合成を 10 epoch ごと、dev loss は毎 epoch)。nnsvs の Dataset cache は `num_workers: 0` なら Manager ではなく通常の list |
+| ⚠   | 学習前に `config.yaml` を検証する | 8864a17 | `run.sh` の最初に `utils/check_config.py`。未知のキー (近い候補を表示)、重複キー、型・範囲・選択肢の誤り、存在しない conf ファイル (model / train / data / synthesis / hed / table) で停止。`no` / `yes` / `on` / `off` など YAML 1.1 の真偽値は警告 |
+| ⚠   | 楽譜の先頭の音素が音声の開始以前に終わる segment を学習から除外 | f606d9f | `lab_shift_score` が楽譜自身の先頭でそろえて lag が消えるため、警告して全 model から除外する (学習 list は共通)。リツ Ver2.0.2 では 0 件 |
 
 ## 2. 追加機能
 
@@ -40,6 +43,7 @@
 | ➕  | `05_TRAIN_NUCLEUS_TIMING_MODEL.bat`、`prepare_etk_dist.py` の配布対象追加 | ddde1ba | stage 5 のみ実行する bat                                                                                                                                                  |
 | ➕  | `run.sh` の `ETK_PYTHON`              | 8372d96                  | 同梱 Python 以外の Python を指定できる (未指定なら従来どおり)                                                                                                             |
 | ➕  | Python 3.15 対応                       | 8372d96                  | NumPy 2 と audioop-lts を 3.13 以上で入れ、3.15 では tensorflow を入れない                                                                                                |
+| ➕  | llsm の diffusion acoustic model | afaf544 | `etk_acoustic_nnsvs_llsm_psdres_stats_multi_ar_f0_diff` (hmc と src を diffusion、src の denoiser は hmc と同じ容量)。`llsm_acoustic_train: etk_acoustic_diffusion_schedulefree` と組み合わせる |
 
 ## 3. 削除
 
@@ -59,3 +63,4 @@
 | 🔧  | smoke test を追加 (`tests/`: stage 0、scripts、train config、model dim、曲単位 offset) | f7c1054, 5194e9d |
 | 🔧  | `check_lab`: 不正ラベルの判定を `!= 0` に、短音素の修正後の書き込みをループの外に | c5fb190 |
 | 🔧  | stage0: `utaupy.hts.load` に str を渡す (ty) | 502855a |
+| 🔧  | schedule-free の train config は `lr_scheduler: null` (旧 `ExponentialLR(gamma=1.0)`、nnsvs e4e17b4)。timelag / duration の weight_decay (0.01 / 0.001) は 2025-08 の未調整の暫定値と明記 | ddd28c3 |
