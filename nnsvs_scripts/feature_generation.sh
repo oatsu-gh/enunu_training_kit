@@ -56,48 +56,15 @@ for s in ${datasets[@]}; do
 
 done
 
-# Compute normalization stats for each input/output
-mkdir -p $dump_norm_dir
-for inout in "in" "out"; do
-    if [ $inout = "in" ]; then
-        scaler_class="sklearn.preprocessing.MinMaxScaler"
-    else
-        scaler_class="sklearn.preprocessing.StandardScaler"
-    fi
-    for typ in timelag duration acoustic postfilter; do
-        if [ ! -d $dump_org_dir/$train_set/${inout}_${typ} ]; then
-            continue
-        fi
-        if [[ ${base_dump_norm_dir+x} && ! -z $base_dump_norm_dir ]]; then
-            ext="external_scaler=${base_dump_norm_dir}/${inout}_${typ}_scaler.joblib"
-        else
-            ext=""
-        fi
-        # LLSM: floor the std of near-constant (phase) dims
-        if [[ $inout = "out" && $typ = "acoustic" && ${acoustic_features} == *"llsm"* ]]; then
-            ext="$ext min_std=1e-3"
-        fi
-        find $dump_org_dir/$train_set/${inout}_${typ} -name "*feats.npy" >train_list.txt
-        scaler_path=$dump_org_dir/${inout}_${typ}_scaler.joblib
-        xrun $PYTHON_EXE -m nnsvs.bin.fit_scaler \
-            list_path=train_list.txt scaler._target_=$scaler_class \
-            out_path=$scaler_path ${ext}
-        rm -f train_list.txt
-        cp -v $scaler_path $dump_norm_dir/${inout}_${typ}_scaler.joblib
-    done
-done
-
-# apply normalization
-for s in ${datasets[@]}; do
-    for inout in "in" "out"; do
-        for typ in timelag duration acoustic postfilter; do
-            if [ -e $dump_org_dir/${inout}_${typ}_scaler.joblib ]; then
-                xrun $PYTHON_EXE -m nnsvs.bin.preprocess_normalize in_dir=$dump_org_dir/$s/${inout}_${typ}/ \
-                    scaler_path=$dump_org_dir/${inout}_${typ}_scaler.joblib \
-                    out_dir=$dump_norm_dir/$s/${inout}_${typ}/ \
-                    ++max_workers=$CPU_COUNT \
-                    ++num_workers=$CPU_COUNT
-            fi
-        done
-    done
-done
+# Compute normalization stats and apply normalization (nnsvs fit_scaler +
+# preprocess_normalize in one process; same outputs, without 24 python/torch starts)
+norm_ext=""
+if [[ ${base_dump_norm_dir+x} && ! -z $base_dump_norm_dir ]]; then
+    norm_ext="--base_norm_dir $base_dump_norm_dir"
+fi
+# LLSM: floor the std of near-constant (phase) dims
+if [[ ${acoustic_features} == *"llsm"* ]]; then
+    norm_ext="$norm_ext --llsm"
+fi
+xrun $PYTHON_EXE $NNSVS_COMMON_ROOT/normalize_all.py $dump_org_dir $dump_norm_dir \
+    --train_set $train_set --sets ${datasets[@]} $norm_ext
