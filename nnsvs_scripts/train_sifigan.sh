@@ -19,16 +19,9 @@ else
     feature_type="world"
 fi
 
-if [ -z "${RUNNING_TEST_RECIPES+x}" ]; then
-    sifigan_data_config=nnsvs_${feature_type}_sr48k
-    sifigan_train_config=nnsvs_sifigan
-    sifigan_discriminator_config=nnsvs_univnet
-else
-    # If we are running tests, use a config for testing purpose
-    sifigan_data_config=nnsvs_${feature_type}_sr48k_test
-    sifigan_train_config=nnsvs_sifigan_test
-    sifigan_discriminator_config=nnsvs_hifigan
-fi
+sifigan_data_config=nnsvs_${feature_type}_sr48k
+sifigan_train_config=nnsvs_sifigan
+sifigan_discriminator_config=nnsvs_univnet
 
 # Convert NNSVS's data to usfgan's format
 # NOTE: sifigan's format is the same as the usfgan

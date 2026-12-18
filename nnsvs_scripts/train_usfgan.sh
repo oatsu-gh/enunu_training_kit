@@ -28,16 +28,9 @@ if [[ ${vocoder_data} != *${feature_type}* ]]; then
     exit 1
 fi
 
-if [ -z "${RUNNING_TEST_RECIPES+x}" ]; then
-    usfgan_data_config=${vocoder_data}
-    usfgan_train_config=${vocoder_train}
-    usfgan_discriminator_config=${vocoder_discriminator}
-else
-    # If we are running tests, use a config for testing purpose
-    usfgan_data_config=nnsvs_${feature_type}_sr48k_test
-    usfgan_train_config=nnsvs_hn_usfgan_sr48k_test
-    usfgan_discriminator_config=nnsvs_hifigan
-fi
+usfgan_data_config=${vocoder_data}
+usfgan_train_config=${vocoder_train}
+usfgan_discriminator_config=${vocoder_discriminator}
 
 # Convert NNSVS's data to usfgan's format
 if [ ! -d dump_usfgan ]; then

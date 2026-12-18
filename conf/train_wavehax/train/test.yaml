@@ -1,5 +1,4 @@
-# Reduced-size variant of nnsvs_wavehax.yaml for CI (see
-# train_sifigan/train/nnsvs_sifigan_test.yaml for the same pattern).
+# Reduced-size variant of nnsvs_wavehax.yaml for CI.
 
 # Interval setting
 discriminator_train_start_steps: 0  # Number of steps to start to train discriminator.
