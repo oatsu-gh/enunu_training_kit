@@ -6,7 +6,6 @@
 utaupyの仕様に沿ったフルラベルになってしまうことに注意。
 """
 
-from copy import copy
 from glob import glob
 from pathlib import Path
 from sys import argv
@@ -84,55 +83,6 @@ def merge_rests_mono(label: Label) -> Label:
     new_label.reload()
 
     return new_label
-
-
-def remove_breath_full(song: Song) -> None:
-    """
-    ブレス記号を削除して、前の音素(母音)を伸ばす。
-    ノート内音素数とかが変わるので、時刻やノート内位置を再構築する必要がある。
-
-    ブレス記号がある場合、
-    音符が「あ」「か」「(ブレス記号)」のとき
-    音節は [[a]] [[k a br]] となり、
-    ノートは [[[a]]] [[[k a br]]] となっている。
-
-    これを [[[a]]] [[[k a]]] とする。
-
-    変更が起きたかどうかをboolで返す。
-    """
-    new_song_data = []
-    # ループが深いので、楽譜中にブレスがあるときだけ処理を実行
-    if 'br' in (ph.identity for ph in song.all_phonemes):
-        # print('\nbrを除去します。')
-        for note in song.all_notes:
-            # ノート内の最後にbrがあるときは時間を調製してからbrを除去
-            if note.phonemes[-1].identity == 'br':
-                new_note = copy(note)
-                new_note[-1][-2].end = copy(new_note[-1][-1].end)
-                del new_note[-1][-1]
-            # brが含まれないとき
-            else:
-                new_note = note
-            # brを除去したSong用のリストにノートを追加
-            new_song_data.append(new_note)
-        # 音節内音素位置やノート内音節数が変わるので再補完
-        song.data = new_song_data
-        song.autofill()
-
-
-def remove_breath_mono(label: Label) -> None:
-    """
-    ブレス記号を削除して、前の音素(母音)を伸ばす。
-    """
-    new_data = [label[0]]
-    # 楽譜中にブレスがあるときだけ処理を実行する。
-    if 'br' in (ph.symbol for ph in label):
-        for i, phoneme in enumerate(label[1:], 1):
-            if phoneme.symbol == 'br':
-                label[i - 1].end = phoneme.end
-            else:
-                new_data.append(phoneme)
-        label.data = new_data
 
 
 def _process_one_labfile(path_full: str) -> None:

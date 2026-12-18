@@ -52,6 +52,8 @@
 | --- | --------------------- | ------- | ---------------------------------------------- |
 | ➖  | `requirements.txt`    | ec0e4e4 | `pyproject.toml` の `dependencies` に統一      |
 | ➖  | `nnsvs_scripts/generate.sh` | 8372d96 | `nnsvs-generate` の廃止                  |
+| ➖  | `stage0/segment_lab_old.py`、`nnsvs_scripts/multidb_*.sh`、`train_acoustic_gan.sh`、`utils/{research_timelag,reverse_lab,reverse_wav}.py` | 簡素化 | どこからも参照されない。legacy 分割は `segment_lab.py` の `segment_mode: legacy` が担う |
+| ➖  | nnsvs の CI 用 conf (`*_test.yaml`、`test_melf0`、`world_nit-song070`) と `RUNNING_TEST_RECIPES` 分岐 | 簡素化 | etk では使わない。`test.yaml` (動作確認用の小さな設定) は残した |
 
 ## 4. 内部の修正
 
