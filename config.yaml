@@ -131,6 +131,10 @@ trajectory_smoothing_cutoff: 50
 # at every epoch (timelag smoke: 0.15 s/epoch with 0, 9 s/epoch with 2).
 train_num_workers:
 
+# CPU threads per process for torch / numpy (empty: 4). torch uses all cores by default, which
+# makes training very slow when other jobs share the CPU (acoustic step 9 s -> 400 s).
+cpu_threads:
+
 timelag_model: etk_timelag_vp_mdn
 timelag_train: etk_timelag_schedulefree_earlystop
 timelag_data: etk_timelag

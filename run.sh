@@ -50,6 +50,11 @@ fi
 # which makes the small timing models 10-60 times slower per epoch.
 train_num_workers=${train_num_workers:-0}
 
+# CPU threads per process (torch / numpy). torch uses all cores by default, and on a busy
+# machine (other jobs, feature extraction workers) the threads spin-wait on each other:
+# acoustic CPU step 9 s with 4 threads vs > 400 s with 24 (load 20+). OMP_NUM_THREADS wins.
+export OMP_NUM_THREADS=${OMP_NUM_THREADS:-${cpu_threads:-4}}
+export MKL_NUM_THREADS=${MKL_NUM_THREADS:-$OMP_NUM_THREADS}
 
 train_set="train_no_dev"
 dev_set="dev"
