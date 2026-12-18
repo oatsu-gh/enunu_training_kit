@@ -32,7 +32,9 @@ DEFAULTS = {
     'pau_vowel_energy_db': 6.0,
     'refine_v_pau': False,  # user の聴感で不採用 (元ラベルが最良)
     'f0_scan_method': 'harvest',  # margin fit 用の 1 回目の F0 (harvest | dio)
-    'num_workers': 4,  # 空きメモリで自動制限 (1 曲 3 GB 見積もり)
+    'harvest_chunk': 'scan',  # harvest を 30 s ずつ: none | scan (1 回目のみ) | all
+    'llsm_cache': True,  # 曲単位の F0・HNR を {out_dir}/llsm_cache に保存し stage 1 で再利用
+    'num_workers': 4,  # 空きメモリで自動制限 (1 曲 3 GB、harvest_chunk: all は 1.5 GB)
     'top_n': 20,
 }
 
@@ -82,6 +84,7 @@ def main(path_config_yaml: str | Path) -> None:
         vuv_percentile=float(ac.get('vuv_auto_percentile', 99.5)),
         correct_vuv=bool(ac.get('correct_vuv', False)),
         res_type=str(ac.get('res_type', 'scipy')),
+        harvest_chunk=str(opts['harvest_chunk']),
     )
     if not opts['dry_run']:
         shutil.copytree(lab_dir, orig_dir, dirs_exist_ok=True)
@@ -98,6 +101,7 @@ def main(path_config_yaml: str | Path) -> None:
         int(opts['num_workers']),
         int(opts['top_n']),
         out_dir / 'llsm_fit.json',
+        out_dir / 'llsm_cache' if opts['llsm_cache'] else None,
     )
     text = label_refine.format_report(rep)
     logging.info('\n%s', text)

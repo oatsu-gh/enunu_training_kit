@@ -105,6 +105,8 @@ SCHEMA: dict[str, Check | dict[str, Check]] = {
         'pau_vowel_energy_db': _num(0),
         'refine_v_pau': BOOL,
         'f0_scan_method': _choice('harvest', 'dio'),
+        'harvest_chunk': _choice('none', 'scan', 'all'),
+        'llsm_cache': BOOL,
         'num_workers': _num(1, integer=True),
         'top_n': _num(0, integer=True),
     },

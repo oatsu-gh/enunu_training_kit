@@ -325,6 +325,38 @@ def prepare_data_for_acoustic_models(
         lab_shift_score(path_lab_out, up.label.load(path_align)[0].start)
 
 
+def cut_llsm_cache(
+    full_align_round_seg_files: list, song_cache_dir: str | Path, out_dir: str | Path
+) -> int:
+    """
+    refine_label_boundary が保存した曲単位の F0 (correct_vuv 前) と HNR ({song}.npz) を
+    segment の範囲 (音声の切り出しと同じ) で切り出して {out_dir}/{segment}.npz に保存する。
+    stage 1 (llsm) はこれを使い、harvest と HNR を計算し直さない。
+    returns: 保存した segment 数
+    """
+    makedirs(out_dir, exist_ok=True)
+    songs: dict[str, dict] = {}
+    count = 0
+    for path_lab in full_align_round_seg_files:
+        name = splitext(basename(path_lab))[0]
+        song = name.rsplit('__seg', 1)[0]
+        if song not in songs:
+            path_npz = Path(song_cache_dir) / f'{song}.npz'
+            songs[song] = dict(np.load(path_npz)) if path_npz.exists() else {}
+        cache = songs[song]
+        if not cache:
+            continue
+        label = up.label.load(path_lab)
+        frame = round(cache['frame_period'] * 1e4)  # 100 ns
+        start, end = label[0].start // frame, label[-1].end // frame + 1
+        np.savez(
+            Path(out_dir) / f'{name}.npz',
+            **{**cache, 'f0': cache['f0'][start:end], 'hnr': cache['hnr'][start:end]},
+        )
+        count += 1
+    return count
+
+
 def main(path_config_yaml: str | Path) -> None:
     """
     フォルダを指定して全体の処理をやる
@@ -388,6 +420,13 @@ def main(path_config_yaml: str | Path) -> None:
     prepare_data_for_acoustic_models(
         full_align_round_seg_files, full_score_round_seg_files, wav_files, acoustic_dir
     )
+    # llsm: 曲単位の F0・HNR (refine_label_boundary) を segment ごとに切り出す
+    if Path(f'{out_dir}/llsm_cache').is_dir():
+        print('Cutting the llsm F0 / HNR cache into segments')
+        n = cut_llsm_cache(
+            full_align_round_seg_files, f'{out_dir}/llsm_cache', f'{acoustic_dir}/llsm_cache'
+        )
+        print(f'{n} segments')
 
 
 if __name__ == '__main__':

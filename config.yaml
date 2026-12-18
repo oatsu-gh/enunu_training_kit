@@ -93,7 +93,13 @@ refine_label_boundary:
   pau_vowel_energy_db: 6.0 # pau -> vowel: energy rise at the voicing onset
   refine_v_pau: false # vowel -> pau: not adopted (the original was best by listening)
   f0_scan_method: harvest # 1st F0 pass (score range +-12 semitones) for the margin: harvest or dio
-  num_workers: 4 # limited by the available memory (3 GB per song)
+  # harvest in 30 s chunks (faster, less memory; F0 differs slightly from the whole-song harvest)
+  # none: whole song, scan: 1st pass only (fit and labels unchanged), all: both passes
+  harvest_chunk: scan
+  # save the per-song F0 / HNR (data/llsm_cache, cut into data/acoustic/llsm_cache) and reuse
+  # them in stage 1 (llsm) instead of computing them again per segment
+  llsm_cache: true
+  num_workers: 4 # limited by the available memory (3 GB per song, 1.5 GB with harvest_chunk: all)
   top_n: 20
 
 ###########################################################

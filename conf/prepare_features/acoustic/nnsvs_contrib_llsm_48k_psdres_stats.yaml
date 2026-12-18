@@ -78,6 +78,9 @@ f0_margin_percentile: [1, 99]
 
 # Result of nnsvs-fit-llsm-vuv (set by the recipe scripts).
 llsm_fit_json: dump/llsm_fit.json
+# F0 (before correct_vuv) / HNR per segment from stage 0 (refine_label_boundary.llsm_cache);
+# missing files are computed here
+llsm_cache_dir: data/acoustic/llsm_cache
 
 # Replace F0 outliers by the median of the voiced run: window (frames, 0: off) and
 # deviation (cent). Other frames are not changed.
