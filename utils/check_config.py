@@ -116,6 +116,7 @@ SCHEMA: dict[str, Check | dict[str, Check]] = {
     'trajectory_smoothing_cutoff': _num(1),
     'train_num_workers': lambda v: None if v is None else _num(0, integer=True)(v),
     'cpu_threads': lambda v: None if v is None else _num(1, integer=True)(v),
+    'feature_num_workers': lambda v: None if v is None else _num(1, integer=True)(v),
     **{
         f'{m}_{k}': STR
         for m in ('timelag', 'duration', 'acoustic', 'nucleus_timing', 'postfilter')

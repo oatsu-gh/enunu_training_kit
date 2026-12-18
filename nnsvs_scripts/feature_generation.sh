@@ -12,6 +12,10 @@ if [[ -z ${trajectory_smoothing+x} ]]; then
     trajectory_smoothing_cutoff=50
 fi
 
+# Feature extraction workers: feature_num_workers (empty: all cores), limited by the
+# available memory (1 GB per worker; llsm uses about 0.8 GB)
+feat_workers=${feature_num_workers:-$CPU_COUNT}
+
 # LLSM: fit the V/UV threshold and the F0 search margin on the training set
 # (used when vuv_hnr_threshold / f0_range_margin are "auto"; skipped otherwise)
 llsm_fit_arg=""
@@ -33,7 +37,7 @@ if [[ ${acoustic_features} == *"llsm"* ]]; then
             timelag=$timelag_features duration=$duration_features acoustic=$acoustic_features \
             acoustic.sample_rate=$sample_rate \
             ${llsm_fit_arg} \
-            ++max_workers=$CPU_COUNT
+            ++max_workers=$feat_workers
     fi
 fi
 
@@ -51,8 +55,8 @@ for s in ${datasets[@]}; do
         acoustic.trajectory_smoothing=${trajectory_smoothing} \
         ${llsm_fit_arg} \
         acoustic.trajectory_smoothing_cutoff=${trajectory_smoothing_cutoff} \
-        ++max_workers=$CPU_COUNT \
-        ++num_workers=$CPU_COUNT
+        ++max_workers=$feat_workers \
+        ++gb_per_worker=1.0
 
 done
 
