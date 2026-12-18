@@ -26,11 +26,9 @@ optim:
     params:
       lr: 0.01 # default: 0.01
       betas: [0.98, 0.999] # default: [0.98, 0.999]
-      weight_decay: 0.001 # default: 0.001
-  lr_scheduler:
-    name: ExponentialLR
-    params:
-      gamma: 1.0 # learning rate never changes
+      weight_decay: 0.001 # provisional value (2025-08, not tuned; timelag: 0.01)
+  # schedule-free: the learning rate is constant (null: no scheduler)
+  lr_scheduler: null
 
 resume:
   checkpoint:
