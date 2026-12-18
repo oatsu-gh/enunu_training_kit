@@ -32,9 +32,9 @@ DEFAULTS = {
     'pau_vowel_energy_db': 6.0,
     'refine_v_pau': False,  # user の聴感で不採用 (元ラベルが最良)
     'f0_scan_method': 'harvest',  # margin fit 用の 1 回目の F0 (harvest | dio)
-    'harvest_chunk': 'scan',  # harvest を 30 s ずつ: none | scan (1 回目のみ) | all
+    'harvest_chunk': 'all',  # harvest を 30 s ずつ: none | scan (1 回目のみ) | all
     'llsm_cache': True,  # 曲単位の F0・HNR を {out_dir}/llsm_cache に保存し stage 1 で再利用
-    'num_workers': 4,  # 空きメモリで自動制限 (1 曲 3 GB、harvest_chunk: all は 1.5 GB)
+    'num_workers': 8,  # 空きメモリで自動制限 (harvest_chunk: all は 1 曲 1.5 GB、他は 3 GB)
     'top_n': 20,
 }
 
