@@ -56,3 +56,72 @@ def test_edit_packed_model_config(tmp_path: Path) -> None:
     text = edit_packed_model_config.main(path, KIT_ROOT / 'pyproject.toml')
     assert text.startswith('# ENUNU Training Kit version\netk_version: ')
     assert 'sample_rate: 48000' in text
+
+
+def _make_pack_inputs(root: Path) -> dict[str, str]:
+    """pack_model.sh に渡す最小の exp / dump_norm / config.yaml を作る。"""
+    rng = np.random.default_rng(0)
+    norm, exp, dst = root / 'norm', root / 'exp', root / 'packed'
+    norm.mkdir()
+    dst.mkdir()
+    scalers = {'timelag', 'duration', 'acoustic'}
+    for typ in scalers:
+        joblib.dump(MinMaxScaler().fit(rng.random((5, 3))), norm / f'in_{typ}_scaler.joblib')
+        joblib.dump(StandardScaler().fit(rng.random((5, 3))), norm / f'out_{typ}_scaler.joblib')
+    for name in ('timelag', 'duration', 'acoustic', 'nucleus_timing'):
+        (exp / name).mkdir(parents=True)
+        torch.save(
+            {'state_dict': {'w': torch.zeros(2)}, 'optimizer_state': {}}, exp / name / 'latest.pth'
+        )
+        (exp / name / 'model.yaml').write_text('netG: {}\n', encoding='utf-8')
+    for f in ('in_nucleus_timing_scaler.joblib', 'out_nucleus_timing_scaler.joblib'):
+        joblib.dump(StandardScaler().fit(rng.random((5, 3))), exp / 'nucleus_timing' / f)
+    (exp / 'nucleus_timing' / 'out_nucleus_timing_role_stats.json').write_text(
+        '{}', encoding='utf-8'
+    )
+    (root / 'qst.hed').write_text('QS "x"\n', encoding='utf-8')
+    (dst / 'config.yaml').write_text('sample_rate: 48000\n', encoding='utf-8')
+    return {
+        'PYTHON_EXE': sys.executable,
+        'NNSVS_COMMON_ROOT': str(SCRIPTS),
+        'question_path': str(root / 'qst.hed'),
+        'dst_dir': str(dst),
+        'dump_norm_dir': str(norm),
+        'expdir': str(exp),
+        'timelag_model': 'timelag',
+        'duration_model': 'duration',
+        'acoustic_model': 'acoustic',
+        'nucleus_timing_model': 'nucleus_timing',
+        'timelag_eval_checkpoint': 'latest.pth',
+        'duration_eval_checkpoint': 'latest.pth',
+        'acoustic_eval_checkpoint': 'latest.pth',
+        'nucleus_timing_eval_checkpoint': 'latest.pth',
+    }
+
+
+@pytest.mark.parametrize('use_nucleus_timing', ['true', 'false'])
+def test_pack_model_nucleus_timing(tmp_path: Path, use_nucleus_timing: str) -> None:
+    env = _make_pack_inputs(tmp_path) | {'use_nucleus_timing': use_nucleus_timing}
+    subprocess.run(
+        ['bash', '-ec', '. "$NNSVS_COMMON_ROOT/pack_model.sh"'],
+        check=True,
+        env=env,
+        capture_output=True,
+    )
+    dst = tmp_path / 'packed'
+    config = (dst / 'config.yaml').read_text(encoding='utf-8')
+    assert (dst / 'acoustic_model.pth').is_file()
+    assert (dst / 'timelag_model.yaml').is_file()
+    if use_nucleus_timing == 'true':
+        files = {p.name for p in (dst / 'nucleus_timing').iterdir()}
+        assert files == {
+            'model.pth',
+            'model.yaml',
+            'in_nucleus_timing_scaler.joblib',
+            'out_nucleus_timing_scaler.joblib',
+            'out_nucleus_timing_role_stats.json',
+        }
+        assert 'nucleus_timing:\n    dir: nucleus_timing\n    checkpoint: model.pth' in config
+    else:
+        assert not (dst / 'nucleus_timing').exists()
+        assert 'nucleus_timing' not in config
