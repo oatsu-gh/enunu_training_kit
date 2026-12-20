@@ -13,6 +13,13 @@ distributed_training: false         # Whether to apply distributed training.
 resume:                              # Epoch to resume training.
 load_only_params: false             # Whether to load only model parameters.
 
+# Speed (wavehax feat/train_speed, opt-in there): G compile + bf16 autocast of G and D.
+# RTX 16 GB, batch 8: 207 -> 130 ms/step (wavehax upstream code: 294); eval mel loss at
+# 3000 steps within the seed-to-seed spread of the fp32 runs. Set all to false for fp32.
+compile: [generator]                # torch.compile targets (bool or list of model names).
+generator_bf16: true                # bfloat16 autocast for the generator.
+discriminator_bf16: true            # bfloat16 autocast for the discriminator.
+
 # Loss balancing coefficients.
 lambda_mel: 45.0
 lambda_reg: 0.0
