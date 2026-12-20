@@ -33,7 +33,7 @@ dependencies = [
     # LLSM features (GPL-3, built from C sources)
     "pyllsm2 @ git+https://github.com/oatsu-gh/pyllsm2@main",
     # Wavehax vocoder (nnsvs fork)
-    "wavehax @ git+https://github.com/taroushirani/wavehax@nnsvs",
+    "wavehax @ git+https://github.com/oatsu-gh/wavehax@master",
 ]
 
 [tool.uv]
