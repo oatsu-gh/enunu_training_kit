@@ -20,5 +20,7 @@ pre_f0_shift_in_cent: 0
 post_f0_shift_in_cent: 0
 vibrato_scale: 1.0
 force_fix_vuv: false
+# Low-pass cutoff (Hz) for the llsm src stream (null / 0 disables)
+src_smoothing_cutoff: 10
 subphone_features: coarse_coding
 relative_f0: false

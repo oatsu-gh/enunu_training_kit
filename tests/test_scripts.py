@@ -8,6 +8,7 @@ import joblib
 import numpy as np
 import pytest
 import torch
+import yaml
 from nnsvs.util import get_world_stream_info
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
@@ -56,6 +57,16 @@ def test_edit_packed_model_config(tmp_path: Path) -> None:
     text = edit_packed_model_config.main(path, KIT_ROOT / 'pyproject.toml')
     assert text.startswith('# ENUNU Training Kit version\netk_version: ')
     assert 'sample_rate: 48000' in text
+
+
+@pytest.mark.parametrize('feature_type', ['llsm', 'world'])
+def test_edit_packed_model_config_src_smoothing(tmp_path: Path, feature_type: str) -> None:
+    path = tmp_path / 'config.yaml'
+    path.write_text('sample_rate: 48000\n', encoding='utf-8')
+    text = edit_packed_model_config.main(path, KIT_ROOT / 'pyproject.toml', feature_type)
+    assert ('src_smoothing_cutoff: 10' in text) == (feature_type == 'llsm')
+    config = yaml.safe_load(text)
+    assert config.get('src_smoothing_cutoff') == (10 if feature_type == 'llsm' else None)
 
 
 def _make_pack_inputs(root: Path) -> dict[str, str]:

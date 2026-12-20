@@ -8,6 +8,8 @@ import tomllib
 from pathlib import Path
 from sys import argv
 
+SRC_SMOOTHING_CUTOFF_LLSM = 10
+
 
 def get_etk_version(path_toml: Path) -> str:
     """
@@ -21,11 +23,13 @@ def get_etk_version(path_toml: Path) -> str:
 def main(
     path_config_yaml: Path | str,
     path_pyproject_toml: Path | str,
+    feature_type: str = 'world',
 ) -> str:
     """
     Args:
         path_config_yaml (Path|str): 追記する config.yaml のパス
         path_pyproject_toml (Path|str): pyproject.toml のパス
+        feature_type (str): 音響特徴量の種類。llsm のときだけ src_smoothing_cutoff を追記する。
     """
     path_yaml = Path(path_config_yaml)
     path_pyproject_toml = Path(path_pyproject_toml)
@@ -55,14 +59,19 @@ def main(
             '    acoustic_editor:',
         ]
     )
-    # 結合
-    new_config_str = '\n\n'.join(
+    ## llsm の src を推論時に low-pass する cutoff (Hz)。nnsvs の SPSVS が既定値として読む。
+    str_src_smoothing = '\n'.join(
         [
-            str_etk_version,
-            original_config_str,
-            str_enunu_extensions,
+            '# Low-pass cutoff (Hz) for llsm src stream (0 disables)',
+            f'src_smoothing_cutoff: {SRC_SMOOTHING_CUTOFF_LLSM}',
         ]
     )
+    # 結合
+    parts = [str_etk_version, original_config_str]
+    if feature_type == 'llsm':
+        parts.append(str_src_smoothing)
+    parts.append(str_enunu_extensions)
+    new_config_str = '\n\n'.join(parts)
     new_config_str += '\n'  # 最後に改行を追加
 
     # 既存の yaml に追記する
@@ -77,5 +86,6 @@ if __name__ == '__main__':
     _ = main(
         path_config_yaml=Path(args[0]),
         path_pyproject_toml=Path(args[1]),
+        feature_type=args[2] if len(args) > 2 else 'world',
     )
     print(f'Edited {args[0]}. ETK version added from {args[1]}.')

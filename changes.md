@@ -46,6 +46,7 @@
 | ➕  | `run.sh` の `ETK_PYTHON`              | 8372d96                  | 同梱 Python 以外の Python を指定できる (未指定なら従来どおり)                                                                                                             |
 | ➕  | Python 3.15 対応                       | 8372d96                  | NumPy 2 と audioop-lts を 3.13 以上で入れ、3.15 では tensorflow を入れない                                                                                                |
 | ➕  | llsm の diffusion acoustic model | afaf544 | `etk_acoustic_nnsvs_llsm_psdres_stats_multi_ar_f0_diff` (hmc と src を diffusion、src の denoiser は hmc と同じ容量)。`llsm_acoustic_train: etk_acoustic_diffusion_schedulefree` と組み合わせる |
+| ➕  | llsm の src low-pass (`src_smoothing_cutoff: 10`) を既定で有効化 | (本 commit) | llsm の packed `config.yaml` に `src_smoothing_cutoff: 10` を書く (`utils/edit_packed_model_config.py`)。`conf/synthesis/synthesis/llsm_gv*.yaml` も同値。nnsvs の SPSVS / `nnsvs-synthesis` が読む (nnsvs master 6243c0e 以降が必要)。無効化は 0 |
 
 ## 3. 削除
 
