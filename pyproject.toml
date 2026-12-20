@@ -27,11 +27,11 @@ dependencies = [
     "pysptk @ git+https://github.com/oatsu-gh/pysptk@enunu-python312",
     "nnmnkwii @ git+https://github.com/oatsu-gh/nnmnkwii@enunu-python312",
     # nnsvs dev: llsm, nucleus timing, early stopping, in_ph_* from hed, wavehax
-    "nnsvs[llsm] @ git+https://github.com/oatsu-gh/nnsvs@dev",
+    "nnsvs[llsm] @ git+https://github.com/oatsu-gh/nnsvs@master",
     "parallel_wavegan @ git+https://github.com/oatsu-gh/ParallelWaveGAN@dev",
     "usfgan @ git+https://github.com/oatsu-gh/HN-UnifiedSourceFilterGAN@nnsvs-etk",
     # LLSM features (GPL-3, built from C sources)
-    "pyllsm2 @ git+https://github.com/oatsu-gh/pyllsm2@dev",
+    "pyllsm2 @ git+https://github.com/oatsu-gh/pyllsm2@main",
     # Wavehax vocoder (nnsvs fork)
     "wavehax @ git+https://github.com/taroushirani/wavehax@nnsvs",
 ]
