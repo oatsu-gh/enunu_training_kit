@@ -60,9 +60,11 @@ def main(
         ]
     )
     ## llsm の src を推論時に low-pass する cutoff (Hz)。nnsvs の SPSVS が既定値として読む。
+    ## diffusion が予測した src はフレームごとに揺れて、ノイズ感・水中感の原因になる。10 Hz でそれを除く。
     str_src_smoothing = '\n'.join(
         [
-            '# Low-pass cutoff (Hz) for llsm src stream (0 disables)',
+            '# Low-pass cutoff (Hz) for llsm src stream (0 disables).',
+            '# Removes frame-wise jitter of diffusion-predicted src (noisy / "underwater" sound).',
             f'src_smoothing_cutoff: {SRC_SMOOTHING_CUTOFF_LLSM}',
         ]
     )
