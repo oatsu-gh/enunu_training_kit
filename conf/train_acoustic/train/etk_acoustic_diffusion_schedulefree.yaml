@@ -21,6 +21,18 @@ nepochs: -1 # default: 500, min: 200
 # The dev loss (early stopping, best_loss.pth) is still computed every epoch.
 eval_epoch_interval: 10
 checkpoint_epoch_interval: 100
+# Overrides checkpoint_epoch_interval (nnsvs without this option uses the epochs above).
+# About 10 checkpoints per training (max_train_steps / this), to select the epoch of
+# lf0_model after the training (stage 15). A checkpoint is about 1 GB.
+checkpoint_step_interval: 4000
+
+# Batch norm statistics: schedule-free optimizers save the averaged weights, but the running
+# statistics are collected with the weights used in the training steps. The mismatch grows
+# during the training and degrades F0. Recompute them with the averaged weights before every
+# dev phase on this many mini-batches (0: disabled; ignored by nnsvs without this option).
+bn_recalibration_batches: 10
+# Same diffusion step and noise in every dev phase: dev losses are comparable between epochs
+dev_seed: 0
 
 # mse (mean squared error; l2 loss) or mae (mean absolute error; l1 loss)
 # NOTE: no effect for MDN models

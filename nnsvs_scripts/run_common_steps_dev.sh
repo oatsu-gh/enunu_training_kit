@@ -145,6 +145,17 @@ if [ ${stage} -le 14 ] && [ ${stop_stage} -ge 14 ]; then
     . $NNSVS_COMMON_ROOT/train_wavehax.sh
 fi
 
+# Optional: after stage 4, compare the epochs of lf0_model and write the candidates
+# (lf0_epochXXXX.pth). Choose one by listening and set it as acoustic_eval_checkpoint.
+if [ ${stage} -le 15 ] && [ ${stop_stage} -ge 15 ]; then
+    echo "============================================================="
+    echo "#                                                           #"
+    echo "#   stage 15: SELECT lf0_model epochs (acoustic model)      #"
+    echo "#                                                           #"
+    echo "============================================================="
+    xrun $PYTHON_EXE utils/select_lf0_epoch.py $expdir/$acoustic_model $dump_norm_dir
+fi
+
 if [ ${stage} -le 99 ] && [ ${stop_stage} -ge 99 ]; then
     echo "========================================="
     echo "#                                       #"

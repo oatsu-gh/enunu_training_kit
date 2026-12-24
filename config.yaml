@@ -200,6 +200,8 @@ use_nucleus_timing: false
 nucleus_timing_eval_checkpoint: latest.pth
 
 # latest.pth or best_loss.pth
+# acoustic: also lf0_epochXXXX.pth from run.sh --stage 15 --stop_stage 15 (candidates of
+# the epoch of lf0_model selected by the inferred F0; choose one by listening)
 timelag_eval_checkpoint: best_loss.pth
 duration_eval_checkpoint: best_loss.pth
 acoustic_eval_checkpoint: latest.pth
