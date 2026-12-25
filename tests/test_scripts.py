@@ -69,6 +69,19 @@ def test_edit_packed_model_config_src_smoothing(tmp_path: Path, feature_type: st
     assert config.get('src_smoothing_cutoff') == (10 if feature_type == 'llsm' else None)
 
 
+@pytest.mark.parametrize(
+    ('synthesis', 'expected'), [('llsm_gv_wavehax', None), ('llsm_wavehax', 'none')]
+)
+def test_edit_packed_model_config_post_filter(
+    tmp_path: Path, synthesis: str, expected: str | None
+) -> None:
+    path = tmp_path / 'config.yaml'
+    path.write_text('sample_rate: 48000\n', encoding='utf-8')
+    conf = KIT_ROOT / f'conf/synthesis/synthesis/{synthesis}.yaml'
+    text = edit_packed_model_config.main(path, KIT_ROOT / 'pyproject.toml', 'llsm', conf)
+    assert yaml.safe_load(text).get('post_filter_type') == expected
+
+
 def _make_pack_inputs(root: Path) -> dict[str, str]:
     """pack_model.sh に渡す最小の exp / dump_norm / config.yaml を作る。"""
     rng = np.random.default_rng(0)

@@ -101,9 +101,11 @@ def _make_inputs(root: Path) -> tuple[Path, Path]:
             n = 700 + i if i else 100  # 最初の発話は短いので使わない
             x = rng.random((n, IN_DIM)).astype(np.float32)
             x[:, 0] = np.arange(n) < 50
-            x[:, 5] = 0.5
+            x[:, 5] = 0.4 + 0.1 * (np.arange(n) // 150 % 2)  # 0.75 s ごとに 173 cent の跳躍
             y = rng.normal(size=(n, sum(SIZES))).astype(np.float32)
-            y[:, 4] = np.sin(2 * np.pi * 6 * np.arange(n) / sel.FS) * 0.1
+            y[:, 4] = (
+                2.5 + np.sin(2 * np.pi * 6 * np.arange(n) / sel.FS) * 0.1
+            )  # 楽譜から大きく外す
             y[:, 5] = 1.0
             for d, v in (('in_acoustic', x), ('out_acoustic', y)):
                 np.save(norm / split / d / f'song__seg{i:02d}-feats.npy', v)
@@ -173,44 +175,30 @@ def test_find_epochs(tmp_path: Path) -> None:
         sel.find_epochs(tmp_path, [10])
 
 
-def test_f0_stats() -> None:
-    n = 2 * sel.FS
-    t = np.arange(n) / sel.FS
-    voiced = np.ones(n, dtype=bool)
-    score = np.full(n, 5.5)
-
-    def lf0(cent: float, freq: float) -> np.ndarray:
-        return score + cent * np.sin(2 * np.pi * freq * t) / sel.CENT
-
-    utt = sel.Utterance(torch.zeros(n, 1), lf0(40, 6), score, voiced)
-    rmse, ratio = sel.summarize(np.array([sel.f0_stats(lf0(20, 6), utt)]))
-    assert rmse == pytest.approx(20 / np.sqrt(2), rel=1e-3)
-    assert ratio == pytest.approx(0.25, rel=1e-3)
-    # 帯域外 (2 Hz) の揺れはビブラートに数えない
-    assert sel.summarize(np.array([sel.f0_stats(lf0(40, 2), utt)]))[1] < 0.02
+def _metrics(**kwargs: float) -> dict[str, float]:
+    base = {'off': 20, 'off50': 10, 'shape': 0.7, 'over': 80, 'prep': 60, 'scoop': 80}
+    return base | {'scoop_r': 0.5, 'vib': 30, 'depth': 40, 'vib_f1': 0.8} | kwargs
 
 
 def test_selection_rule() -> None:
-    rng = np.random.default_rng(1)
-    n = np.full(30, 500.0)
-    base = rng.uniform(80, 120, 30)
-
-    def stats(offset: float, ratio: float) -> np.ndarray:
-        rmse = base + offset + rng.normal(0, 3, 30)
-        return np.stack([rmse**2 * n, n, 100 * ratio * n, 100 * n], axis=1)
-
-    results = sel.compare(
-        {
-            10: stats(20, 1.0),  # パワー比は最良でも RMSE が有意に悪い
-            20: stats(0.2, 0.8),
-            30: stats(0.2, 1.3),
-            40: stats(0, 0.6),
-            50: stats(0.1, 0.5),
-        }
-    )
-    assert [r.epoch for r in results if r.eligible] == [20, 30, 40, 50]
+    gt = _metrics(shape=1, scoop_r=1, vib_f1=1)
+    metrics = {
+        10: _metrics(off=25, shape=0.9),  # 音痴。場所の基準の最良にも使わない
+        20: _metrics(shape=0.65),  # 場違い
+        30: _metrics(shape=0.67),
+        40: _metrics(over=60, scoop=120),  # 大きさがずれる
+        50: _metrics(shape=0.69, over=70),
+    }
+    results = sel.compare(metrics, gt)
+    assert [r.epoch for r in results if not r.stable] == [10]
+    assert [r.epoch for r in results if r.eligible] == [30, 40, 50]
     selected = sel.select(results, 3)
-    assert selected == [20, 30, 40]
-    table = sel.make_table(results, selected).split('\n')
-    assert table[2].startswith('| 10 |') and table[2].endswith('| x |  |')
-    assert table[3].endswith('| o | 1 |')
+    assert selected == [30, 50, 40]
+    table = sel.make_table(results, gt, selected).split('\n')
+    assert table[2].startswith('| GT |')
+    assert table[3].startswith('| 10 |') and table[3].endswith('| x | o |  |')
+    assert table[4].endswith('| o | x |  |')
+    assert table[5].endswith('| o | o | 1 |')
+    assert len({line.count('|') for line in table}) == 1
+
+    assert sel.select(sel.compare({10: metrics[10]}, gt), 3) == []

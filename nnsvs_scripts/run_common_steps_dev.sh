@@ -272,6 +272,7 @@ EOL
     . $NNSVS_COMMON_ROOT/pack_model.sh
 
     # Edit config.yaml for ENUNU --------------------------------
-    $PYTHON_EXE utils/edit_packed_model_config.py ${dst_dir}/config.yaml ./pyproject.toml ${feature_type}
+    $PYTHON_EXE utils/edit_packed_model_config.py ${dst_dir}/config.yaml ./pyproject.toml ${feature_type} \
+        conf/synthesis/synthesis/${synthesis}.yaml
     # -----------------------------------------------------------
 fi

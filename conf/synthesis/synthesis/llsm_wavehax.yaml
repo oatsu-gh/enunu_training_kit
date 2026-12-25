@@ -1,0 +1,29 @@
+sample_rate: 48000
+frame_period: 5
+qst: path/to/qst.hed
+log_f0_conditioning: true
+# LLSM features are synthesized by a Wavehax vocoder (vocoder.checkpoint required)
+feature_type: llsm
+use_world_codec: false
+# Use ground truth duration or not
+# if true, time-lag and duration models will not be used.
+ground_truth_duration: false
+# For diffusion acoustic models: hmc keeps its variance, and GV makes it unnatural
+# (listening test 2026-12)
+post_filter_type: none
+vocoder_type: wavehax
+# Smoothing is applied to the hmc and lf0 streams only
+trajectory_smoothing: true
+trajectory_smoothing_cutoff: 50
+trajectory_smoothing_cutoff_f0: 20
+vuv_threshold: 0.3
+pre_f0_shift_in_cent: 0
+post_f0_shift_in_cent: 0
+vibrato_scale: 1.0
+force_fix_vuv: false
+# Low-pass cutoff (Hz) for the llsm src stream (null / 0 disables).
+# Diffusion-predicted src jitters frame by frame, which sounds noisy / "underwater";
+# 10 Hz removes it (listening test 2026-12: 4/4 clips noise-free).
+src_smoothing_cutoff: 10
+subphone_features: coarse_coding
+relative_f0: false

@@ -8,14 +8,13 @@ F0 の自然さは dev loss では選べず、音色と最良の epoch も違う
 
 1. exp_dir の epochXXXX.pth ごとに lf0_model の重みを読み、BatchNorm の統計を取り直して
    (schedule-free optimizer の平均重みとずれているため) dev の区間の lf0 を推論する。
-2. GT が有声で楽譜が休符でないフレームの F0 RMSE と、5-8 Hz (ビブラート帯) パワーの GT 比を求める。
-3. F0 RMSE が最良の epoch と有意差のない (区間の paired bootstrap の 95% 区間が 0 を含む) epoch から、
-   パワー比が 1 に近い順に候補を選ぶ。
+2. 音符と音符の切り替わりごとに、安定感と表現力を GT と比べる (指標は utils/f0_quality.py)。
+3. 次の順で候補を選ぶ (試聴の順位と合うことを確かめた規則)。
+   (1) 安定感: 楽譜からのずれが GT の歌唱自身のずれ以下 (音痴でない)
+   (2) 場所: 切り替わりの形の相関が最良との差 SHAPE_TOLERANCE 以内 (場違いな抑揚がない)
+   (3) 表現力: オーバーシュート・しゃくり・ビブラートなどの GT からのずれが小さい順
 4. 候補ごとに「音色は base (latest.pth)、lf0_model だけその epoch、BatchNorm 補正済み」の
    lf0_epochXXXX.pth と、表 lf0_epoch_select.md を出力する。
-
-NOTE: 評価量 (--num_utts, --num_seeds) が多いほど小さい RMSE の差も有意になり、候補が減る。候補が
-1 つのときは、表のパワー比も見て --num_utts などを変えるか、ほかの epoch も試聴する。
 
 最後は試聴で決め、config.yaml の acoustic_eval_checkpoint に lf0_epochXXXX.pth を書く (stage 6 / 99)。
 nnsvs.train_util.recalibrate_batch_norm のある nnsvs が必要。
@@ -25,6 +24,7 @@ usage: python utils/select_lf0_epoch.py <exp_dir> <dump_norm_dir>
 
 import argparse
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -33,14 +33,22 @@ import joblib
 import numpy as np
 import torch
 from hydra.utils import instantiate
-from nnsvs.pitch import lowpass_filter
 from nnsvs.train_util import recalibrate_batch_norm
 from omegaconf import OmegaConf
 
-FS = 200  # frame / s
-CENT = 1200 / np.log(2)
-VIBRATO_BAND = (5.0, 8.0)  # Hz
-MIN_VOICED = int(0.6 * FS)  # ビブラートを測る有声区間の最短フレーム数
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from utils.f0_quality import (
+    FS,
+    METRICS,
+    Metrics,
+    Rows,
+    expression_error,
+    is_stable,
+    measure,
+    summarize,
+)
+
+SHAPE_TOLERANCE = 0.04
 MIN_FRAMES = 3 * FS  # 評価区間と、BatchNorm 用の切り出しの長さ
 PREFIX = 'lf0_model.'
 
@@ -58,15 +66,14 @@ class Utterance:
 @dataclass
 class Result:
     epoch: int
-    rmse: float  # cent
-    power_ratio: float
-    diff: float  # 最良の epoch との RMSE の差と 95% 区間
-    diff_low: float
-    diff_high: float
+    metrics: Metrics
+    error: float  # 表現力の GT からのずれ
+    stable: bool
+    placed: bool  # 切り替わりの形の相関が最良とほぼ同じ
 
     @property
     def eligible(self) -> bool:
-        return self.diff_low <= 0
+        return self.stable and self.placed
 
 
 def load_model(exp_dir: Path, base: str) -> tuple[Any, dict[str, Any], int]:
@@ -131,33 +138,6 @@ def load_batches(train_dir: Path, num: int, batch_size: int = 16) -> list[Batch]
     return batches
 
 
-def vibrato_power(residual: np.ndarray, voiced: np.ndarray) -> float:
-    """有声区間ごとの VIBRATO_BAND の分散 (直線成分除去、Hann 窓) の長さ重み和。"""
-    edges = np.flatnonzero(np.diff(np.r_[0, voiced.astype(int), 0]))
-    total = 0.0
-    for start, end in edges.reshape(-1, 2):
-        n = end - start
-        if n < MIN_VOICED:
-            continue
-        t = np.arange(n)
-        r = residual[start:end]
-        r = r - np.polyval(np.polyfit(t, r, 1), t)
-        window = np.hanning(n)
-        spec = np.abs(np.fft.rfft(r * window)) ** 2 / np.sum(window**2)
-        freq = np.fft.rfftfreq(n, 1 / FS)
-        total += 2 * spec[(freq >= VIBRATO_BAND[0]) & (freq <= VIBRATO_BAND[1])].sum()
-    return total
-
-
-def f0_stats(lf0: np.ndarray, utt: Utterance) -> list[float]:
-    """1 区間の (二乗誤差の和 [cent^2], フレーム数, 帯域パワー, GT の帯域パワー)。"""
-    error = (lf0 - utt.lf0)[utt.voiced] * CENT
-    power, power_gt = (
-        vibrato_power((f - utt.score_lf0) * CENT, utt.voiced) for f in (lf0, utt.lf0)
-    )
-    return [float(np.sum(error**2)), len(error), power, power_gt]
-
-
 @torch.no_grad()
 def evaluate(
     lf0_model: Any,  # noqa: ANN401
@@ -166,9 +146,9 @@ def evaluate(
     mean: float,
     scale: float,
     device: torch.device,
-) -> np.ndarray:
-    """区間ごとの f0_stats (num_seeds 回の推論の平均) (U, 4)。乱数は epoch 間で共通。"""
-    stats = []
+) -> list[Rows]:
+    """区間・推論ごとの指標の元の値。乱数は epoch 間で共通。"""
+    rows = []
     for i, utt in enumerate(utts):
         torch.manual_seed(i)
         x = utt.x.expand(num_seeds, -1, -1).to(device)
@@ -176,55 +156,47 @@ def evaluate(
         if isinstance(pred, tuple):  # MDN: (mu, sigma)
             pred = pred[0]
         lf0s = pred[..., 0].double().cpu().numpy() * scale + mean
-        # 合成時と同じ 20 Hz のローパス
-        stats.append(
-            np.mean([f0_stats(lowpass_filter(f, FS, cutoff=20), utt) for f in lf0s], axis=0)
+        rows += [measure(f, utt.lf0, utt.score_lf0, utt.voiced) for f in lf0s]
+    return rows
+
+
+def compare(metrics: dict[int, Metrics], gt: Metrics) -> list[Result]:
+    """Epoch ごとに規則 (1) (2) を満たすかと、表現力のずれを求める。"""
+    stable = {epoch: is_stable(m, gt) for epoch, m in metrics.items()}
+    best_shape = max((m['shape'] for e, m in metrics.items() if stable[e]), default=np.inf)
+    return [
+        Result(
+            epoch,
+            m,
+            expression_error(m, gt),
+            stable[epoch],
+            placed=m['shape'] >= best_shape - SHAPE_TOLERANCE,
         )
-    return np.array(stats)
-
-
-def summarize(stats: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """区間の軸 (-2) で集計した (F0 RMSE, 帯域パワーの GT 比)。"""
-    se, n, power, power_gt = np.moveaxis(stats.sum(axis=-2), -1, 0)
-    return np.sqrt(se / n), power / np.maximum(power_gt, 1e-12)
-
-
-def compare(stats: dict[int, np.ndarray], num_bootstrap: int = 10000) -> list[Result]:
-    """Epoch ごとの指標と、F0 RMSE が最良の epoch との差の 95% 区間 (区間の paired bootstrap)。"""
-    metrics = {epoch: summarize(s) for epoch, s in stats.items()}
-    best = min(metrics, key=lambda e: metrics[e][0])
-    num_utts = len(stats[best])
-    idx = np.random.default_rng(0).integers(0, num_utts, (num_bootstrap, num_utts))
-    boot_best = summarize(stats[best][idx])[0]
-    results = []
-    for epoch, (rmse, ratio) in sorted(metrics.items()):
-        diffs = summarize(stats[epoch][idx])[0] - boot_best
-        low, high = np.percentile(diffs, [2.5, 97.5])
-        diff = rmse - metrics[best][0]
-        results.append(Result(epoch, *map(float, (rmse, ratio, diff, low, high))))
-    return results
+        for epoch, m in sorted(metrics.items())
+    ]
 
 
 def select(results: list[Result], num_candidates: int) -> list[int]:
-    """F0 RMSE が最良と有意差のない epoch を、帯域パワーの GT 比が 1 に近い順に選ぶ。"""
-    eligible = [r for r in results if r.eligible]
-    return [r.epoch for r in sorted(eligible, key=lambda r: abs(r.power_ratio - 1))][
-        :num_candidates
-    ]
+    """規則を満たす epoch を、表現力のずれが小さい順に選ぶ。"""
+    eligible = sorted((r for r in results if r.eligible), key=lambda r: r.error)
+    return [r.epoch for r in eligible[:num_candidates]]
 
 
-def make_table(results: list[Result], selected: list[int]) -> str:
+def make_table(results: list[Result], gt: Metrics, selected: list[int]) -> str:
     """結果の markdown 表。"""
+
+    def cells(m: Metrics) -> str:
+        return ' | '.join(f'{m[k]:.2f}' if abs(gt[k]) <= 1 else f'{m[k]:.1f}' for k in METRICS)
+
     lines = [
-        '| lf0 epoch | F0 RMSE (cent) | 最良との差 [95%] | 5-8 Hz パワー GT 比 | 有意差なし | 候補 |',
-        '|---:|---:|---:|---:|:---:|:---:|',
+        f'| lf0 epoch | {" | ".join(METRICS)} | 表現力のずれ | 安定感 | 場所 | 候補 |',
+        '|---:' * (len(METRICS) + 2) + '|:---:|:---:|:---:|',
+        f'| GT | {cells(gt)} | 0 |  |  |  |',
     ]
     for r in results:
         rank = str(selected.index(r.epoch) + 1) if r.epoch in selected else ''
-        lines.append(
-            f'| {r.epoch} | {r.rmse:.1f} | {r.diff:+.1f} [{r.diff_low:+.1f}, {r.diff_high:+.1f}]'
-            f' | {r.power_ratio:.2f} | {"o" if r.eligible else "x"} | {rank} |'
-        )
+        marks = ' | '.join('o' if ok else 'x' for ok in (r.stable, r.placed))
+        lines.append(f'| {r.epoch} | {cells(r.metrics)} | {r.error:.3f} | {marks} | {rank} |')
     return '\n'.join(lines)
 
 
@@ -269,7 +241,8 @@ def main() -> None:
     batches = load_batches(args.dump_norm_dir / 'train_no_dev', args.num_bn_batches)
     lf0_batches = [(x, y[..., lf0_idx : lf0_idx + 1], n) for x, y, n in batches]
 
-    stats, lf0_states = {}, {}
+    metrics, lf0_states = {}, {}
+    gt: Metrics = {}
     for epoch, path in checkpoints.items():
         state = torch.load(path, map_location='cpu', mmap=True, weights_only=False)['state_dict']
         model.lf0_model.load_state_dict(
@@ -279,17 +252,21 @@ def main() -> None:
         lf0_states[epoch] = {
             PREFIX + k: v.cpu().clone() for k, v in model.lf0_model.state_dict().items()
         }
-        stats[epoch] = evaluate(
+        rows = evaluate(
             model.lf0_model, utts, args.num_seeds, model.out_lf0_mean, model.out_lf0_scale, device
         )
-        rmse, ratio = summarize(stats[epoch])
+        metrics[epoch], gt = summarize(rows)
         print(
-            f'epoch {epoch}: F0 RMSE {rmse:.1f} cent, 5-8 Hz power ratio {ratio:.2f}', flush=True
+            f'epoch {epoch}: shape {metrics[epoch]["shape"]:.2f}, '
+            f'expression error {expression_error(metrics[epoch], gt):.3f}',
+            flush=True,
         )
 
-    results = compare(stats)
+    results = compare(metrics, gt)
     selected = select(results, args.num_candidates)
-    table = make_table(results, selected)
+    table = make_table(results, gt, selected)
+    if not selected:
+        raise SystemExit(f'ERROR: 安定感の基準を満たす epoch がありません\n\n{table}')
 
     # lf0 以外の BatchNorm は teacher forcing の入力だけで決まるので、1 回の取り直しでよい
     recalibrate_batch_norm(model, batches, device)
@@ -307,7 +284,8 @@ def main() -> None:
     report = f"""# lf0_model の epoch の候補
 
 - 評価: dev {len(utts)} 区間 x {args.num_seeds} seed、BatchNorm は取り直し済み
-- 規則: F0 RMSE が最良と有意差のない epoch を、5-8 Hz パワーの GT 比が 1 に近い順に選ぶ
+- 規則: 安定感 (off, off50 が GT 以下) と場所 (shape が最良との差 {SHAPE_TOLERANCE} 以内) を満たす
+  epoch を、表現力のずれが小さい順に選ぶ。指標の意味は `utils/f0_quality.py` を参照
 - 候補: {', '.join(f'`lf0_epoch{e:04d}.pth`' for e in selected)} (lf0 以外は `{args.base}`)
 
 {table}

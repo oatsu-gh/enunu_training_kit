@@ -8,6 +8,8 @@ import tomllib
 from pathlib import Path
 from sys import argv
 
+import yaml
+
 SRC_SMOOTHING_CUTOFF_LLSM = 10
 
 
@@ -24,12 +26,15 @@ def main(
     path_config_yaml: Path | str,
     path_pyproject_toml: Path | str,
     feature_type: str = 'world',
+    path_synthesis_yaml: Path | str | None = None,
 ) -> str:
     """
     Args:
         path_config_yaml (Path|str): 追記する config.yaml のパス
         path_pyproject_toml (Path|str): pyproject.toml のパス
         feature_type (str): 音響特徴量の種類。llsm のときだけ src_smoothing_cutoff を追記する。
+        path_synthesis_yaml (Path|str): conf/synthesis/synthesis/*.yaml のパス。
+            post_filter_type が gv (nnsvs の既定) 以外なら追記する。
     """
     path_yaml = Path(path_config_yaml)
     path_pyproject_toml = Path(path_pyproject_toml)
@@ -72,6 +77,11 @@ def main(
     parts = [str_etk_version, original_config_str]
     if feature_type == 'llsm':
         parts.append(str_src_smoothing)
+    if path_synthesis_yaml is not None:
+        with open(path_synthesis_yaml, encoding='utf-8') as f:
+            post_filter_type = yaml.safe_load(f)['post_filter_type']
+        if post_filter_type != 'gv':
+            parts.append(f'post_filter_type: {post_filter_type}')
     parts.append(str_enunu_extensions)
     new_config_str = '\n\n'.join(parts)
     new_config_str += '\n'  # 最後に改行を追加
@@ -89,5 +99,6 @@ if __name__ == '__main__':
         path_config_yaml=Path(args[0]),
         path_pyproject_toml=Path(args[1]),
         feature_type=args[2] if len(args) > 2 else 'world',
+        path_synthesis_yaml=args[3] if len(args) > 3 else None,
     )
     print(f'Edited {args[0]}. ETK version added from {args[1]}.')
