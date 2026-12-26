@@ -29,6 +29,10 @@ f0_ceil: null
 # NOTE: the F0 is refined by LLSM analysis (f0_refine = 1)
 f0_extractor: harvest
 
+# Second extractor for the frames of vowels and voiced consonants where f0_extractor
+# finds no F0, null: off. harvest sometimes loses a clear, long vowel.
+f0_dropout_extractor: dio
+
 frame_period: 5 # ms
 
 # Not used for llsm (kept for compatibility with recipe scripts)
@@ -74,6 +78,10 @@ vuv_threshold_method: vowel_fric_err
 # With the threshold above alone, part of n m r y w g b d z j becomes unvoiced and is
 # synthesized as noise.
 vuv_voiced_phone_hnr_threshold: 0
+# F0 of the frames voiced only by this lower threshold: if it deviates from the
+# interpolation of the other voiced frames by more than this (cent), the interpolated
+# value is used. 0: off.
+vuv_voiced_phone_f0_cent: 300
 
 # F0 search range of harvest: [semitones below the lowest note, above the highest note].
 # auto: fitted by nnsvs-fit-llsm-vuv (f0_margin_percentile of F0 - note, + 1 semitone, rounded up).
