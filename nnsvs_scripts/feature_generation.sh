@@ -60,6 +60,13 @@ for s in ${datasets[@]}; do
 
 done
 
+# LLSM: report V/UV and the resynthesis per phoneme class ($dump_org_dir/llsm_check.txt)
+if [[ ${acoustic_features} == *"llsm"* ]]; then
+    $PYTHON_EXE $NNSVS_COMMON_ROOT/../utils/check_llsm_features.py $dump_org_dir \
+        data/acoustic/label_phone_align --sets ${datasets[@]} ||
+        echo "WARNING: check_llsm_features.py failed (the features are not affected)"
+fi
+
 # Compute normalization stats and apply normalization (nnsvs fit_scaler +
 # preprocess_normalize in one process; same outputs, without 24 python/torch starts)
 norm_ext=""

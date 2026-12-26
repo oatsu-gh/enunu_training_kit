@@ -70,6 +70,10 @@ vuv_auto_percentile: 99.5
 # (refine_label_boundary writes {out_dir}/llsm_fit.json, which stage 1 uses instead of
 # nnsvs-fit-llsm-vuv).
 vuv_threshold_method: vowel_fric_err
+# Lower HNR threshold (dB) inside vowels and voiced consonants of the label, null: off.
+# With the threshold above alone, part of n m r y w g b d z j becomes unvoiced and is
+# synthesized as noise.
+vuv_voiced_phone_hnr_threshold: 0
 
 # F0 search range of harvest: [semitones below the lowest note, above the highest note].
 # auto: fitted by nnsvs-fit-llsm-vuv (f0_margin_percentile of F0 - note, + 1 semitone, rounded up).
@@ -86,3 +90,9 @@ llsm_cache_dir: data/acoustic/llsm_cache
 # deviation (cent). Other frames are not changed.
 f0_outlier_win: 7
 f0_outlier_cent: 100
+
+# Vowel V/UV repair (frames, 0: off). gap: F0 dropouts (F0 = 0) of the F0 extractor
+# inside vowels are log-linearly interpolated and judged by the HNR re-measured with
+# that F0. hole: unvoiced holes inside vowels (HNR dips at fast transitions) are voiced.
+vuv_vowel_gap_frames: 40
+vuv_vowel_hole_frames: 5
