@@ -45,7 +45,7 @@ def waveform_match(ref: np.ndarray, y: np.ndarray, num_frames: int, fs: int) -> 
     for i in range(num_frames):
         s = win + i * hop - win // 2
         u, w = a[s : s + win], b[s - lag : s + win + lag]
-        power = np.convolve(w**2, np.ones(win), 'valid')
+        power = np.maximum(np.convolve(w**2, np.ones(win), 'valid'), 0)  # 丸め誤差の負の値を除く
         out[i] = (np.correlate(w, u, 'valid') / np.sqrt(power * (u @ u) + 1e-12)).max()
     return out
 

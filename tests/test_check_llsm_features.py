@@ -27,3 +27,8 @@ def test_waveform_match() -> None:
         c.waveform_match(x, 0.5 * np.roll(x, 48), n, FS)[10:-10].min() > 0.99
     )  # 音量と 1 ms のずれは無視
     assert c.waveform_match(x, rng.normal(size=len(x)), n, FS)[5:-5].mean() < 0.5
+
+
+def test_waveform_match_near_silence() -> None:
+    x = np.r_[np.random.default_rng(0).normal(size=4800), np.full(4800, 1e-9)]
+    assert np.isfinite(c.waveform_match(x, x, 40, FS)).all()
