@@ -56,6 +56,10 @@ train_num_workers=${train_num_workers:-0}
 export OMP_NUM_THREADS=${OMP_NUM_THREADS:-${cpu_threads:-4}}
 export MKL_NUM_THREADS=${MKL_NUM_THREADS:-$OMP_NUM_THREADS}
 
+# Unpacked cuDNN LSTM on CUDA (nnsvs.util.run_unpacked_lstm): same weights and output, but one
+# kernel per layer instead of one per time step. Acoustic training on WSL2: 2.1 -> 0.56 s/step.
+export NNSVS_UNPACKED_RNN=${NNSVS_UNPACKED_RNN:-1}
+
 train_set="train_no_dev"
 dev_set="dev"
 eval_set="eval"
