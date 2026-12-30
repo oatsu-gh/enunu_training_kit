@@ -168,7 +168,7 @@ def prepare_data_for_timelag_models(
             copy(path_score, f'{label_phone_score_dir}/{basename(path_score)}')
         return []
 
-    mode = str(filter_config.get('offset_correction_mode', 'keep_global_median'))
+    mode = str(filter_config.get('offset_correction_mode', 'none'))
     if mode not in ('segment', 'keep_global_median', 'none'):
         raise ValueError(f'Unknown offset_correction_mode: {mode}')
     threshold = float(filter_config.get('offset_correction_threshold', 0.01))

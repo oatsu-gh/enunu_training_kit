@@ -66,11 +66,11 @@ vowel_duration_check: middle
 timelag_label_filter:
   enable: true
   # 楽譜の offset 補正 (nnsvs の offset_correction_mode と同じ)
+  # - none: 補正しない (LAB の位置のまま学習する)
   # - keep_global_median: segment ごとのずれのうち DB 全体の中央値からの残差だけ補正する
-  #   (歌い手の系統的な先行は timelag の目標に残す)
+  #   (子音と母音をまとめて数えるので、母音で始まる音符が多い segment では位置がずれる)
   # - segment: segment ごとのずれをすべて補正する (nnsvs の旧既定。歌い手の先行も消える)
-  # - none: 補正しない
-  offset_correction_mode: keep_global_median
+  offset_correction_mode: none
   global_offset_correction: false # segment のみ。true: 曲単位で補正する
   offset_correction_threshold: 0.01 # [s] segment のみ。曲全体のずれがこれより大きいときだけ補正する
   # |timelag - 補正後に残る系統的なずれ (DB または曲の中央値)| [frame (5 ms)] の許容範囲
