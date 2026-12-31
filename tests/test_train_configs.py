@@ -71,6 +71,7 @@ def test_acoustic_schedulefree_batch_norm(name: str) -> None:
     assert 'ScheduleFree' in config.train.optim.optimizer.name
     assert config.train.bn_recalibration_batches == 10
     assert config.train.dev_seed == 0
+    assert config.train.dev_epoch_interval == 2
 
 
 @pytest.mark.parametrize(
