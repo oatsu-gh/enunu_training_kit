@@ -72,6 +72,11 @@ def test_acoustic_schedulefree_batch_norm(name: str) -> None:
     assert config.train.bn_recalibration_batches == 10
     assert config.train.dev_seed == 0
     assert config.train.dev_epoch_interval == 2
+    assert config.train.prefetch_batches == 2
+    assert config.train.compile_diffnet
+    assert config.train.async_checkpoint
+    assert config.train.async_eval
+    assert config.train.empty_cuda_cache
 
 
 @pytest.mark.parametrize(

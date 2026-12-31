@@ -24,6 +24,20 @@ eval_epoch_interval: 10
 # The trained weights do not change. Training time saved (diffusion model): 2: 3.5 %, 3: 4.7 %,
 # 5: 5.6 %, 10: 6.3 %. (ignored by nnsvs without this option)
 dev_epoch_interval: 2
+
+# Faster training with the same results up to rounding (about 1.4 times in total for the
+# diffusion model on an RTX 4070 Ti SUPER). 0 / false: off. (ignored by nnsvs without them)
+# Prepare this many mini-batches ahead in a thread
+prefetch_batches: 2
+# channels_last and torch.compile for DiffNet on CUDA. The compilation takes about 30 s in the
+# first epoch. Without Triton (e.g. on Windows) only channels_last is used.
+compile_diffnet: true
+# Write the checkpoints in a thread (a copy of the checkpoint in the CPU memory)
+async_checkpoint: true
+# Run the CPU part of the llsm synthesis for tensorboard in another process (about 2 GB)
+async_eval: true
+# Release the cached GPU memory after each phase (WSL: a full GPU memory slows the training)
+empty_cuda_cache: true
 checkpoint_epoch_interval: 100
 # Overrides checkpoint_epoch_interval (nnsvs without this option uses the epochs above).
 # About 10 checkpoints per training (max_train_steps / this), to select the epoch of
