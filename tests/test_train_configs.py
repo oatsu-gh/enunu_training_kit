@@ -69,7 +69,7 @@ def test_acoustic_schedulefree_batch_norm(name: str) -> None:
     # schedule-free の平均重みと BatchNorm の統計のずれを補正する
     config = _compose('nnsvs.bin.conf.train_acoustic', 'train_acoustic', [f'train={name}'])
     assert 'ScheduleFree' in config.train.optim.optimizer.name
-    assert config.train.bn_recalibration_batches == 10
+    assert config.train.bn_recalibration_batches == 'all'
     assert config.train.dev_seed == 0
     assert config.train.dev_epoch_interval == 2
     assert config.train.prefetch_batches == 2

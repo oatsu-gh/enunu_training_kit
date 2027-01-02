@@ -13,7 +13,7 @@ F0 の自然さは dev loss では選べず、音色と最良の epoch も違う
    (1) 安定感: 楽譜からのずれが GT の歌唱自身のずれ以下 (音痴でない)
    (2) 場所: 切り替わりの形の相関が最良との差 SHAPE_TOLERANCE 以内 (場違いな抑揚がない)
    (3) 表現力: オーバーシュート・しゃくり・ビブラートなどの GT からのずれが小さい順
-4. 候補ごとに「音色は base (latest.pth)、lf0_model だけその epoch、BatchNorm 補正済み」の
+4. 候補ごとに「音色は base (latest.pth)、lf0_model だけその epoch」の
    lf0_epochXXXX.pth と、表 lf0_epoch_select.md を出力する。
 
 最後は試聴で決め、config.yaml の acoustic_eval_checkpoint に lf0_epochXXXX.pth を書く (stage 6 / 99)。
@@ -228,7 +228,13 @@ def main() -> None:
     parser.add_argument('--num_candidates', type=int, default=3)
     parser.add_argument('--num_utts', type=int, default=40, help='dev の評価区間の数')
     parser.add_argument('--num_seeds', type=int, default=3, help='区間ごとの推論回数')
-    parser.add_argument('--num_bn_batches', type=int, default=20)
+    parser.add_argument(
+        '--num_bn_batches',
+        type=int,
+        default=0,
+        help='BatchNorm の統計を取り直す mini-batch の数。0: checkpoint の統計を使う'
+        ' (学習時に取り直していない古い checkpoint では 20 を指定する)',
+    )
     parser.add_argument('--device', default='cuda' if torch.cuda.is_available() else 'cpu')
     args = parser.parse_args()
     out_dir = args.out_dir or args.exp_dir
@@ -283,7 +289,7 @@ def main() -> None:
         )
     report = f"""# lf0_model の epoch の候補
 
-- 評価: dev {len(utts)} 区間 x {args.num_seeds} seed、BatchNorm は取り直し済み
+- 評価: dev {len(utts)} 区間 x {args.num_seeds} seed
 - 規則: 安定感 (off, off50 が GT 以下) と場所 (shape が最良との差 {SHAPE_TOLERANCE} 以内) を満たす
   epoch を、表現力のずれが小さい順に選ぶ。指標の意味は `utils/f0_quality.py` を参照
 - 候補: {', '.join(f'`lf0_epoch{e:04d}.pth`' for e in selected)} (lf0 以外は `{args.base}`)

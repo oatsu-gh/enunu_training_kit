@@ -158,6 +158,19 @@ def test_select_lf0_epoch(tmp_path: Path) -> None:
             torch.testing.assert_close(checkpoint['state_dict'][k], v, msg=k)
 
 
+def test_keep_batch_norm_statistics(tmp_path: Path) -> None:
+    """既定では、学習時に全データで取った checkpoint の BatchNorm の統計を変えない。"""
+    exp, norm = _make_inputs(tmp_path)
+    result = _run(exp, norm, '--num_seeds', 1, '--num_candidates', 1)
+    assert result.returncode == 0, result.stderr
+    (path,) = exp.glob('lf0_epoch*.pth')
+    checkpoint = torch.load(path, weights_only=True)
+    lf0 = torch.load(exp / f'epoch{checkpoint["lf0_epoch"]:04d}.pth')['state_dict']
+    base = torch.load(exp / 'latest.pth')['state_dict']
+    for k, v in checkpoint['state_dict'].items():
+        assert torch.equal(v, (lf0 if k.startswith('lf0_model.') else base)[k]), k
+
+
 def test_no_lf0_model(tmp_path: Path) -> None:
     config = {'stream_sizes': [4], 'netG': {'_target_': 'nnsvs.model.FFConvLSTM'}}
     (tmp_path / 'model.yaml').write_text(yaml.safe_dump(config), encoding='utf-8')

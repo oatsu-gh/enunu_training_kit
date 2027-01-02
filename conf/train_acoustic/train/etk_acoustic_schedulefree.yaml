@@ -40,8 +40,9 @@ checkpoint_epoch_interval: 10
 # Batch norm statistics: schedule-free optimizers save the averaged weights, but the running
 # statistics are collected with the weights used in the training steps. The mismatch grows
 # during the training and degrades F0. Recompute them with the averaged weights before every
-# dev phase on this many mini-batches (0: disabled; ignored by nnsvs without this option).
-bn_recalibration_batches: 10
+# dev phase on the whole training set (all), or on this many mini-batches (faster, but the
+# level of the voice and the breath depends on the choice of the mini-batches). 0: disabled.
+bn_recalibration_batches: all
 # Same diffusion step and noise in every dev phase: dev losses are comparable between epochs
 dev_seed: 0
 
